@@ -1,0 +1,121 @@
+import type { WorkflowDefinition } from '../domain/workflow';
+
+/** Default demo workflow: software delivery pipeline. Data only — no engine logic. */
+export const defaultWorkflow: WorkflowDefinition = {
+  id: 'software-delivery',
+  name: 'Software Delivery',
+  version: '1.0',
+  description:
+    'Specification to production delivery pipeline with automated stages, a human approval gate and recovery tracks.',
+  startNodeId: 'depot',
+  nodes: [
+    {
+      id: 'depot',
+      label: 'Depot',
+      type: 'queue',
+      description: 'Queued executions waiting to enter the pipeline.',
+      durationRange: [1200, 2400],
+    },
+    {
+      id: 'specification',
+      label: 'Specification',
+      type: 'automated',
+      description: 'Requirements analysis and acceptance criteria generation.',
+      durationRange: [2600, 4200],
+      failureProbability: 0.02,
+    },
+    {
+      id: 'build',
+      label: 'Build',
+      type: 'automated',
+      description: 'Compile, bundle and produce deployable artifacts.',
+      durationRange: [3200, 5200],
+      maxRetries: 3,
+    },
+    {
+      id: 'tests',
+      label: 'Automated Tests',
+      type: 'automated',
+      description: 'Unit, integration and contract test suites.',
+      durationRange: [3000, 4800],
+    },
+    {
+      id: 'security',
+      label: 'Security',
+      type: 'automated',
+      description: 'Dependency, secret and static security scans.',
+      durationRange: [2200, 3600],
+    },
+    {
+      id: 'review',
+      label: 'Code Review',
+      type: 'automated',
+      description: 'Static analysis and peer review checks.',
+      durationRange: [2600, 3800],
+    },
+    {
+      id: 'approval',
+      label: 'Human Approval',
+      type: 'human',
+      description: 'A release manager must approve the deployment.',
+    },
+    {
+      id: 'deploy',
+      label: 'Deploy',
+      type: 'automated',
+      description: 'Rolling deployment to the target environment.',
+      durationRange: [2600, 4200],
+      deployment: true,
+      maxRetries: 2,
+    },
+    {
+      id: 'production',
+      label: 'Production',
+      type: 'terminal',
+      description: 'Production terminal — delivery complete.',
+    },
+  ],
+  routes: [
+    { id: 'depot-specification', from: 'depot', to: 'specification', condition: 'start' },
+    { id: 'specification-build', from: 'specification', to: 'build', condition: 'success' },
+    { id: 'build-tests', from: 'build', to: 'tests', condition: 'success' },
+    { id: 'tests-security', from: 'tests', to: 'security', condition: 'success' },
+    { id: 'security-review', from: 'security', to: 'review', condition: 'success' },
+    { id: 'review-approval', from: 'review', to: 'approval', condition: 'success' },
+    { id: 'approval-deploy', from: 'approval', to: 'deploy', condition: 'approved' },
+    { id: 'deploy-production', from: 'deploy', to: 'production', condition: 'success' },
+
+    // Recovery tracks
+    { id: 'build-retry', from: 'build', to: 'build', condition: 'retry', label: 'Build retry' },
+    { id: 'tests-build', from: 'tests', to: 'build', condition: 'failure', label: 'Tests → Build' },
+    {
+      id: 'security-build',
+      from: 'security',
+      to: 'build',
+      condition: 'failure',
+      label: 'Security → Build',
+    },
+    {
+      id: 'review-build',
+      from: 'review',
+      to: 'build',
+      condition: 'changes_requested',
+      label: 'Changes → Build',
+    },
+    {
+      id: 'approval-review',
+      from: 'approval',
+      to: 'review',
+      condition: 'rejected',
+      label: 'Rejected → Review',
+    },
+    {
+      id: 'approval-review-changes',
+      from: 'approval',
+      to: 'review',
+      condition: 'changes_requested',
+      label: 'Changes → Review',
+    },
+    { id: 'deploy-retry', from: 'deploy', to: 'deploy', condition: 'retry', label: 'Deploy retry' },
+  ],
+};
