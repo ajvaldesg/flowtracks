@@ -67,7 +67,19 @@ speed and replay behave uniformly.
 
 - Train position = docking position, or interpolation of the route's cubic Bézier at
   `(simTime - transition.startAt) / duration`.
-- Rotations come from the Bézier tangent; labels counter-rotate to stay upright.
+- The railroad renderer projects world coordinates through a fixed 30° isometric transform
+  (`src/renderers/railroad/isometric.ts`). Because the projection is affine, trains interpolate
+  on the projected Bézier; rotations come from its tangent. Buildings are projected volumes
+  (`isoBox`: footprint at two heights, two visible facades) and every label is screen-space text.
+- Building faces are flat-shaded by pre-mixing colours in TS (`color.ts`) instead of relying on
+  3D lighting or `color-mix()` support.
+- The product tower floor count is derived, never stored:
+  `floors = min(14, executions.filter(status === 'completed').length)`. The scene reserves the
+  tower's vertical space so growth does not rescale the map, and the new floor fades in once
+  (`ft-floor-rise`, disabled under reduced motion). Building kind is a static mapping from node
+  id/type (`city.ts`), so no provider or domain field was added.
+- Lit windows use a deterministic mask seeded by node id and floor index, driven by real stage
+  activity; it never changes between frames without a state change.
 - Stage/worker/status indicators come from `stageStates` and stage load counts.
 - Bottleneck = busiest stage with at least two in-flight or waiting executions.
 - No animation library holds train state; Framer Motion is used only for panel transitions.
@@ -84,21 +96,25 @@ Snapshots are cloned at the engine boundary so React never observes mutated engi
 
 ## Alternatives considered
 
-| Decision                | Alternative                      | Why rejected                                                                             |
-| ----------------------- | -------------------------------- | ---------------------------------------------------------------------------------------- |
-| SVG renderer            | Canvas / WebGL / Three.js        | Accessibility and interactivity matter more than 3D; SVG is sufficient and deterministic |
-| Event-driven engine     | `setTimeout` animation per train | Timers drift, cannot pause/resume deterministically or replay                            |
-| Zustand                 | Redux / Context only             | Minimal boilerplate, selector-friendly, no provider nesting for high-frequency ticks     |
-| Data-driven workflow    | Hard-coded stage array           | Blocks reuse for other pipelines and future providers                                    |
-| Seeded RNG              | `Math.random()`                  | Non-reproducible demos and flaky tests                                                   |
-| Event log + replay      | Snapshot-only history            | Replay verifies state transitions and supports future audit features                     |
-| Simulated providers now | Live GitHub/Azure in MVP         | Requires backend auth and credentials; out of MVP scope and a security risk              |
+| Decision                   | Alternative                      | Why rejected                                                                                                                                                  |
+| -------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SVG + isometric projection | Canvas / WebGL / Three.js        | Accessibility, keyboard focus and DOM testing survive; a fixed 30° projection gives the 2.5D read at ~460 SVG nodes and 60 fps, without a renderer dependency |
+| Event-driven engine        | `setTimeout` animation per train | Timers drift, cannot pause/resume deterministically or replay                                                                                                 |
+| Zustand                    | Redux / Context only             | Minimal boilerplate, selector-friendly, no provider nesting for high-frequency ticks                                                                          |
+| Data-driven workflow       | Hard-coded stage array           | Blocks reuse for other pipelines and future providers                                                                                                         |
+| Seeded RNG                 | `Math.random()`                  | Non-reproducible demos and flaky tests                                                                                                                        |
+| Event log + replay         | Snapshot-only history            | Replay verifies state transitions and supports future audit features                                                                                          |
+| Simulated providers now    | Live GitHub/Azure in MVP         | Requires backend auth and credentials; out of MVP scope and a security risk                                                                                   |
 
 ## Performance notes
 
 - Snapshot cloning is O(executions + stages) per animation frame for the clock; execution/event
   snapshots are cloned only when an event is emitted.
-- The map re-renders on clock ticks; SVG node counts are small (9 stations, 15 routes).
+- The map re-renders on clock ticks; the isometric scene is built once per workflow (and when the
+  tower floor count changes) and memoised — 9 districts, 15 routes, ~1.1k SVG nodes. Sleepers are
+  one multi-segment path per route; `Track`, `Station`, `Building`, the backdrop and the skyline
+  are memoised, so per tick only train groups reconcile. Measured 57 fps with the concurrent
+  scenario in headless Edge.
 - Event feed renders the last 60 filtered events.
 - Selectors return primitives or stable arrays; derived arrays are memoised in components.
 
@@ -111,6 +127,8 @@ Snapshots are cloned at the engine boundary so React never observes mutated engi
 - Animated pulses/dashes are disabled under `prefers-reduced-motion`; Framer transitions collapse
   to zero duration via the `useReducedMotion` hook.
 - The map is horizontally scrollable with a visible "scroll or drag to pan" hint on wide screens.
+- Isometric projection never touches text: labels, glyphs and ids are upright screen-space text
+  with `aria-label`s on the interactive groups, and no information is conveyed by shading alone.
 
 ## Known architectural debt
 

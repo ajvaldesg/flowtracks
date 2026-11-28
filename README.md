@@ -15,8 +15,15 @@ data, providers are adapters and renderers implement a shared contract.
 
 ## Product overview
 
-- Railroad-based workflow map rendered with accessible, interactive SVG, plus map zoom (100–200%).
+- **FlowTracks City**: an isometric 2.5D city where every workflow stage is its own building —
+  warehouse yard, design studio, factory, QA lab, security vault, review offices, civic hall and
+  logistics hub — connected by elevated two-rail tracks. Freight trains carry containers between
+  districts, dock yards hold parked cargo, and `production` is a product tower that gains one
+  floor per completed release (max 14). Accessible, interactive SVG with map zoom (100–200%).
+  No WebGL, no canvas.
 - Data-driven workflow definition (nodes, routes, durations, retry limits, human gates).
+- Product tower that grows with completed releases (`floors = min(14, completed)`), plus a
+  `Product tower · N floors` HUD chip.
 - Multiple concurrent executions with seeded, deterministic behaviour.
 - Running, waiting, retrying, failed and completed states with labels and glyphs (never colour alone).
 - Human approval panel (approve, reject, request changes, optional comment).
@@ -187,8 +194,12 @@ npm test
 
 Coverage includes: workflow validation, engine determinism, pause/resume, speed scaling, retry
 routing, human approval and rejection, concurrent executions, replay consistency, event
-filtering, selection, layout geometry (no tracks crossing stations), reduced-motion rendering and
-accessibility names for stations/trains.
+filtering, selection, layout geometry (no tracks crossing stations), isometric projection maths
+(known coordinates, ground-plane invertibility, Bézier affine invariance, viewport fitting),
+city mapping (building kind per node, fallback by type), product tower floors (0/1/5/cap and
+active-site detection), projected footprints/labels/routes (no overlaps, nothing outside the
+frame, fully built tower), reduced-motion rendering and accessibility names for buildings and
+trains.
 
 ## Current limitations
 
@@ -200,6 +211,10 @@ accessibility names for stations/trains.
 - Replay is deterministic scenario restart plus event-log reconstruction; there is no scrubbing
   UI for historical timelines yet.
 - The railroad map pans horizontally on narrow screens rather than offering pinch-zoom.
+- The isometric view is a fixed 30° projection: the city cannot be freely rotated or orbited, and
+  occlusion is handled by painter ordering rather than a depth buffer.
+- Building detail is hand-authored per architecture kind; arbitrary workflow node ids reuse the
+  closest archetype by node type instead of generating new architecture.
 - Approvals are local UI actions with no authentication or audit backend.
 
 ## Security and privacy
@@ -224,23 +239,26 @@ accessibility names for stations/trains.
 
 ## Acceptance criteria
 
-| Criterion                                    | Status                                              |
-| -------------------------------------------- | --------------------------------------------------- |
-| Starts with documented commands              | ✅ `npm install && npm run dev`                     |
-| Map renders from workflow configuration      | ✅ data-driven, generic fallback layout             |
-| ≥5 simultaneous executions                   | ✅ `Multiple concurrent executions` scenario        |
-| Trains move according to emitted events      | ✅ position derived from transition + simTime       |
-| At least one execution fails and retries     | ✅ build/security/deploy scenarios                  |
-| At least one waits for human approval        | ✅ waiting scenario + approval panel                |
-| Approval/rejection changes the path          | ✅ approved → Deploy; rejected → Code Review        |
-| Event feed updates in real time              | ✅ filtered live log                                |
-| Clicking a train opens accurate details      | ✅ drawer + keyboard activation                     |
-| Pause, resume, speed, reset, replay work     | ✅ header controls + engine tests                   |
-| Reduced motion supported                     | ✅ CSS media + renderer prop, tested                |
-| Core domain tests pass                       | ✅ 26 tests                                         |
-| No secrets or private data                   | ✅ synthetic fixtures only                          |
-| README explains future provider integrations | ✅ provider contract + docs                         |
-| Original visual design                       | ✅ original SVG stations, tracks, trains and layout |
+| Criterion                                    | Status                                           |
+| -------------------------------------------- | ------------------------------------------------ |
+| Starts with documented commands              | ✅ `npm install && npm run dev`                  |
+| Map renders from workflow configuration      | ✅ data-driven, generic fallback layout          |
+| ≥5 simultaneous executions                   | ✅ `Multiple concurrent executions` scenario     |
+| Trains move according to emitted events      | ✅ position derived from transition + simTime    |
+| At least one execution fails and retries     | ✅ build/security/deploy scenarios               |
+| At least one waits for human approval        | ✅ waiting scenario + approval panel             |
+| Approval/rejection changes the path          | ✅ approved → Deploy; rejected → Code Review     |
+| Event feed updates in real time              | ✅ filtered live log                             |
+| Clicking a train opens accurate details      | ✅ drawer + keyboard activation                  |
+| Pause, resume, speed, reset, replay work     | ✅ header controls + engine tests                |
+| Reduced motion supported                     | ✅ CSS media + renderer prop, tested             |
+| Core domain tests pass                       | ✅ 57 tests (26 existing + 31 city/isometric)    |
+| No secrets or private data                   | ✅ synthetic fixtures only                       |
+| README explains future provider integrations | ✅ provider contract + docs                      |
+| Original visual design                       | ✅ original SVG city, tracks, trains and layout  |
+| 2.5D isometric perspective                   | ✅ projected SVG blocks, rails, sleepers, trains |
+| Isometric city with distinct buildings       | ✅ 9 architectures + skyline, streets and cargo  |
+| Product tower grows with completed releases  | ✅ floors = min(14, completed), HUD + plate      |
 
 ## Repository layout
 
