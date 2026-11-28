@@ -76,7 +76,7 @@ export function RailroadMap({
       const row = Math.floor(index / 2);
       placements.push({
         execution,
-        x: station.x + (column - 0.5) * 64,
+        x: station.x + (column - 0.5) * 68,
         y: station.y + 64 + row * 15,
         angle: 0,
         compact: list.length > 1,
@@ -196,7 +196,7 @@ export function RailroadMap({
           if (!station || list.length === 0) return null;
           const columns = Math.min(list.length, 2);
           const rows = Math.ceil(list.length / 2);
-          const width = columns * 64 + 14;
+          const width = columns * 68 + 14;
           const height = rows * 15 + 14;
           return (
             <rect
