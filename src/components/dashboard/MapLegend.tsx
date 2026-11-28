@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { theme } from '../../config/theme';
 import { useUiStore } from '../../stores/uiStore';
 
@@ -9,7 +10,7 @@ const LEGEND = [
   { label: 'Queued', color: theme.queued, glyph: '◆' },
 ];
 
-export function MapLegend() {
+function MapLegendComponent() {
   const selectedStageId = useUiStore((state) => state.selectedStageId);
   const selectStage = useUiStore((state) => state.selectStage);
 
@@ -18,7 +19,7 @@ export function MapLegend() {
       {LEGEND.map((item) => (
         <span
           key={item.label}
-          className="flex items-center gap-1.5 text-[10px] text-slate-400"
+          className="flex items-center gap-1.5 text-[10.5px] font-medium text-slate-300"
           aria-label={`${item.label} status`}
         >
           <span style={{ color: item.color }} aria-hidden="true">
@@ -45,3 +46,5 @@ export function MapLegend() {
     </div>
   );
 }
+
+export const MapLegend = memo(MapLegendComponent);

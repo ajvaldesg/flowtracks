@@ -16,6 +16,8 @@ interface TrainPlacement {
   y: number;
   angle: number;
   compact: boolean;
+  docked: boolean;
+  showLabel: boolean;
 }
 
 export function RailroadMap({
@@ -25,6 +27,7 @@ export function RailroadMap({
   onExecutionSelect,
   onNodeSelect,
   simTime,
+  viewScale = 1,
   reducedMotion,
 }: WorkflowRendererProps) {
   const layout = useMemo(() => buildRailroadLayout(workflow), [workflow]);
@@ -53,6 +56,8 @@ export function RailroadMap({
         y: point.y,
         angle: cubicAngle(geometry, t),
         compact: false,
+        docked: false,
+        showLabel: t > 0.22 && t < 0.78,
       });
       continue;
     }
@@ -67,14 +72,16 @@ export function RailroadMap({
     const station = layout.stations[stageId];
     if (!station) continue;
     list.forEach((execution, index) => {
-      const column = index % 3;
-      const row = Math.floor(index / 3);
+      const column = index % 2;
+      const row = Math.floor(index / 2);
       placements.push({
         execution,
-        x: station.x + (column - 1) * 44,
-        y: station.y + 58 + row * 16,
+        x: station.x + (column - 0.5) * 64,
+        y: station.y + 64 + row * 15,
         angle: 0,
         compact: list.length > 1,
+        docked: true,
+        showLabel: index < 2,
       });
     });
   }
@@ -85,7 +92,8 @@ export function RailroadMap({
     <div className="ft-map-scroll relative h-full w-full overflow-auto">
       <svg
         viewBox={`0 0 ${totalWidth} ${layout.height}`}
-        className="h-full min-h-[420px] w-full min-w-[880px]"
+        style={{ width: `${viewScale * 100}%`, height: `${viewScale * 100}%` }}
+        className="min-h-[420px] min-w-[880px]"
         role="img"
         aria-label={`${workflow.name} railroad map with ${visible.length} visible executions`}
       >
@@ -108,7 +116,7 @@ export function RailroadMap({
         <rect width={totalWidth} height={layout.height} fill="url(#ft-vignette)" />
         <rect width={totalWidth} height={layout.height} fill="url(#ft-grid)" />
 
-        <g aria-hidden="true" opacity={0.35}>
+        <g aria-hidden="true" opacity={0.5}>
           <text
             x={28}
             y={34}
@@ -186,15 +194,15 @@ export function RailroadMap({
         {[...dockedByStage.entries()].map(([stageId, list]) => {
           const station = layout.stations[stageId];
           if (!station || list.length === 0) return null;
-          const columns = Math.min(list.length, 3);
-          const rows = Math.ceil(list.length / 3);
-          const width = columns * 44 + 18;
-          const height = rows * 16 + 12;
+          const columns = Math.min(list.length, 2);
+          const rows = Math.ceil(list.length / 2);
+          const width = columns * 64 + 14;
+          const height = rows * 15 + 14;
           return (
             <rect
               key={`yard-${stageId}`}
               x={station.x - width / 2}
-              y={station.y + 49}
+              y={station.y + 54}
               width={width}
               height={height}
               rx={5}
@@ -206,7 +214,7 @@ export function RailroadMap({
           );
         })}
 
-        {placements.map(({ execution, x, y, angle, compact }) => (
+        {placements.map(({ execution, x, y, angle, compact, docked, showLabel }) => (
           <Train
             key={execution.id}
             execution={execution}
@@ -215,6 +223,8 @@ export function RailroadMap({
             angle={angle}
             selected={selectedExecutionId === execution.id}
             compact={compact}
+            docked={docked}
+            showLabel={showLabel}
             onSelect={onExecutionSelect}
           />
         ))}

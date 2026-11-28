@@ -52,8 +52,9 @@ Geometry rules:
   row and diagonals bow toward the map centre.
 - Every route's endpoint is offset to the station boundary; a layout test asserts recovery
   tracks never cross unrelated station boxes.
-- Trains dock in a small yard rectangle beneath their station; clusters show a `×N` badge and
-  suppress labels (except the selected train) to avoid collisions.
+- Trains dock in a 2-column yard beneath their station; clusters show a `×N` badge and only the
+  first two docked trains show labels (selected trains always do) to avoid collisions.
+- Travelling labels appear only mid-route, keeping station cards clear.
 
 ## Adding another world
 

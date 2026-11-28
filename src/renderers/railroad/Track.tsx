@@ -26,7 +26,7 @@ export function Track({ geometry, active, activeColor = theme.accent, reducedMot
         strokeWidth={isRecovery ? 2.6 : 3}
         strokeDasharray={isRecovery ? '7 7' : undefined}
         strokeLinecap="round"
-        opacity={isRecovery && !active ? 0.45 : 1}
+        opacity={isRecovery && !active ? 0.32 : 1}
       />
       <g
         transform={`translate(${geometry.p3.x} ${geometry.p3.y}) rotate(${angle})`}
@@ -35,7 +35,7 @@ export function Track({ geometry, active, activeColor = theme.accent, reducedMot
         <polygon
           points="-2,-4.2 6.4,0 -2,4.2"
           fill={active ? activeColor : arrowColor}
-          opacity={isRecovery && !active ? 0.5 : 0.9}
+          opacity={isRecovery && !active ? 0.4 : 0.9}
         />
       </g>
       {active && (

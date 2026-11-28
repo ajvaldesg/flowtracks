@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { theme } from '../../config/theme';
 import { formatDuration } from '../../utils/metrics';
 import { useSimulationStore } from '../../stores/simulationStore';
@@ -31,7 +32,7 @@ function Metric({ label, value, hint, color, glyph }: MetricProps) {
   );
 }
 
-export function MetricsBar() {
+function MetricsBarComponent() {
   const stats = useSimulationStore((state) => state.stats);
 
   return (
@@ -65,3 +66,5 @@ export function MetricsBar() {
     </section>
   );
 }
+
+export const MetricsBar = memo(MetricsBarComponent);

@@ -15,7 +15,7 @@ data, providers are adapters and renderers implement a shared contract.
 
 ## Product overview
 
-- Railroad-based workflow map rendered with accessible, interactive SVG.
+- Railroad-based workflow map rendered with accessible, interactive SVG, plus map zoom (100–200%).
 - Data-driven workflow definition (nodes, routes, durations, retry limits, human gates).
 - Multiple concurrent executions with seeded, deterministic behaviour.
 - Running, waiting, retrying, failed and completed states with labels and glyphs (never colour alone).

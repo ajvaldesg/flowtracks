@@ -15,6 +15,7 @@ interface UiStore {
   selectedStageId?: string;
   environment: EnvironmentName;
   eventFilters: EventFilters;
+  mapZoom: number;
   autoScroll: boolean;
   detailsOpen: boolean;
   historyOpen: boolean;
@@ -23,6 +24,7 @@ interface UiStore {
   setEnvironment: (environment: EnvironmentName) => void;
   setFilter: <K extends keyof EventFilters>(key: K, value: EventFilters[K]) => void;
   setAutoScroll: (enabled: boolean) => void;
+  setMapZoom: (zoom: number) => void;
   closeDetails: () => void;
   setHistoryOpen: (open: boolean) => void;
   resetFilters: () => void;
@@ -40,6 +42,7 @@ export const useUiStore = create<UiStore>((set) => ({
   selectedStageId: undefined,
   environment: 'Demo',
   eventFilters: initialFilters,
+  mapZoom: 1,
   autoScroll: true,
   detailsOpen: false,
   historyOpen: false,
@@ -50,6 +53,7 @@ export const useUiStore = create<UiStore>((set) => ({
   setFilter: (key, value) =>
     set((state) => ({ eventFilters: { ...state.eventFilters, [key]: value } })),
   setAutoScroll: (autoScroll) => set({ autoScroll }),
+  setMapZoom: (zoom) => set({ mapZoom: Math.min(2, Math.max(1, zoom)) }),
   closeDetails: () => set({ detailsOpen: false, selectedExecutionId: undefined }),
   setHistoryOpen: (historyOpen) => set({ historyOpen }),
   resetFilters: () => set({ eventFilters: initialFilters }),

@@ -16,5 +16,7 @@ export interface WorkflowRendererProps {
   onNodeSelect: (nodeId: string) => void;
   /** Simulation clock in ms; motion is derived from it, never from wall time. */
   simTime: number;
+  /** Presentation zoom for the map (1 = fit). Not domain state. */
+  viewScale?: number;
   reducedMotion?: boolean;
 }

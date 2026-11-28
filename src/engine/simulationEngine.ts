@@ -21,8 +21,8 @@ import { createRng, randomInt } from './random';
 import type { SimulationScenario } from './scenarios';
 import { getScenario } from './scenarios';
 
-const TRAVEL_MS = 1000;
-const RETRY_TRAVEL_MS = 1250;
+const TRAVEL_MS = 1600;
+const RETRY_TRAVEL_MS = 1900;
 const BASE_RUN_NUMBER = 1042;
 
 export interface SimulationStats {

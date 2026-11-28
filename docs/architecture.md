@@ -35,8 +35,10 @@ simulationStore.tick()  ──▶ executionStore / eventStore / uiStore
 React components ── props ──▶ RailroadMap (SVG)
 ```
 
-The UI calls `tick(realDeltaMs)` on a 120 ms interval. The engine multiplies by the selected
+The UI calls `tick(realDeltaMs)` every animation frame. The engine multiplies by the selected
 speed and advances a **simulation clock**. Pausing simply stops the clock; no timers are cleared.
+Executions, approvals and events are synced only when an event is emitted, so panels do not
+re-render on every frame while trains move.
 
 ## Determinism
 
@@ -94,7 +96,8 @@ Snapshots are cloned at the engine boundary so React never observes mutated engi
 
 ## Performance notes
 
-- Snapshot cloning is O(executions + stages) at 8 Hz with ≤10 executions — negligible.
+- Snapshot cloning is O(executions + stages) per animation frame for the clock; execution/event
+  snapshots are cloned only when an event is emitted.
 - The map re-renders on clock ticks; SVG node counts are small (9 stations, 15 routes).
 - Event feed renders the last 60 filtered events.
 - Selectors return primitives or stable arrays; derived arrays are memoised in components.

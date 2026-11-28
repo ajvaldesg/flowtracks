@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { executionStatusMeta, stageStatusMeta, theme } from '../../config/theme';
 import { EVENT_LABELS } from '../../domain/events';
@@ -39,7 +39,7 @@ function StageRow({
   );
 }
 
-export function ExecutionDetailsDrawer() {
+function ExecutionDetailsDrawerComponent() {
   const selectedExecutionId = useUiStore((state) => state.selectedExecutionId);
   const detailsOpen = useUiStore((state) => state.detailsOpen);
   const closeDetails = useUiStore((state) => state.closeDetails);
@@ -48,7 +48,7 @@ export function ExecutionDetailsDrawer() {
   const approvals = useExecutionStore((state) => state.approvals);
   const events = useEventStore((state) => state.events);
   const workflow = useWorkflowStore((state) => state.workflow);
-  const simTime = useSimulationStore((state) => state.simTime);
+  const simSeconds = useSimulationStore((state) => Math.floor(state.simTime / 1000));
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export function ExecutionDetailsDrawer() {
   const execution = executions.find((item) => item.id === selectedExecutionId);
   const meta = execution ? executionStatusMeta[execution.status] : undefined;
   const elapsed = execution
-    ? (execution.completedAt ?? simTime) - (execution.startedAt ?? execution.createdAt)
+    ? (execution.completedAt ?? simSeconds * 1000) - (execution.startedAt ?? execution.createdAt)
     : 0;
   const approval = execution
     ? approvals.find((request) => request.executionId === execution.id)
@@ -317,3 +317,5 @@ export function ExecutionDetailsDrawer() {
     </AnimatePresence>
   );
 }
+
+export const ExecutionDetailsDrawer = memo(ExecutionDetailsDrawerComponent);

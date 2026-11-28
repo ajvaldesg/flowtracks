@@ -43,19 +43,26 @@ interface SimulationStore {
   reloadWorkflow: () => void;
 }
 
-function syncFromEngine(): void {
+function syncFromEngine(force = false): void {
   const activeEngine = getEngine();
   const snapshot = activeEngine.getSnapshot();
-  useExecutionStore.getState().setSnapshot(snapshot.executions, snapshot.approvals);
-  useEventStore.getState().setEvents(snapshot.events);
-  useSimulationStore.setState({
+  const eventCountChanged = useEventStore.getState().events.length !== snapshot.events.length;
+
+  // Execution/event/approval snapshots only change when an event is emitted, so
+  // avoid notifying every subscriber on each animation frame.
+  if (force || eventCountChanged) {
+    useExecutionStore.getState().setSnapshot(snapshot.executions, snapshot.approvals);
+    useEventStore.getState().setEvents(snapshot.events);
+  }
+
+  useSimulationStore.setState((state) => ({
     ready: true,
     simTime: snapshot.simTime,
     running: snapshot.running,
     speed: snapshot.speed,
     scenarioId: snapshot.scenarioId,
-    stats: snapshot.stats,
-  });
+    stats: force || eventCountChanged ? snapshot.stats : state.stats,
+  }));
 }
 
 export const useSimulationStore = create<SimulationStore>((set, get) => ({
@@ -68,7 +75,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
 
   init: () => {
     getEngine();
-    syncFromEngine();
+    syncFromEngine(true);
   },
 
   tick: (deltaMs) => {
@@ -94,24 +101,24 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
     getEngine().reset(scenarioId);
     useUiStore.getState().selectExecution(undefined);
     useUiStore.getState().resetFilters();
-    syncFromEngine();
+    syncFromEngine(true);
   },
 
   resetSimulation: () => {
     const activeEngine = getEngine();
     activeEngine.reset(activeEngine.getScenarioId());
-    syncFromEngine();
+    syncFromEngine(true);
   },
 
   submitApproval: (requestId, decision, comment) => {
     getEngine().submitApproval(requestId, decision, comment);
-    syncFromEngine();
+    syncFromEngine(true);
   },
 
   reloadWorkflow: () => {
     const workflow = useWorkflowStore.getState().workflow;
     const scenarioId = get().scenarioId;
     engine = new SimulationEngine(workflow, scenarioId);
-    syncFromEngine();
+    syncFromEngine(true);
   },
 }));

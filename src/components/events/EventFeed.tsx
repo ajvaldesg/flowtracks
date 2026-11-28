@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, memo } from 'react';
 import { EVENT_GROUPS, EVENT_LABELS, type EventGroup } from '../../domain/events';
 import type { ExecutionStatus } from '../../domain/execution';
 import { executionStatusMeta, theme } from '../../config/theme';
@@ -28,7 +28,7 @@ function eventColor(type: string, status: ExecutionStatus): string {
   return theme.accent;
 }
 
-export function EventFeed() {
+function EventFeedComponent() {
   const events = useEventStore((state) => state.events);
   const executions = useExecutionStore((state) => state.executions);
   const workflow = useWorkflowStore((state) => state.workflow);
@@ -215,3 +215,5 @@ export function EventFeed() {
     </section>
   );
 }
+
+export const EventFeed = memo(EventFeedComponent);

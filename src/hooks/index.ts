@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useSimulationStore } from '../stores/simulationStore';
 
-/** Drives the simulation with a fixed 120 ms cadence; the engine applies speed. */
+/** Drives the simulation every animation frame; the engine applies speed. */
 export function useSimulationDriver(): void {
   const tick = useSimulationStore((state) => state.tick);
 
   useEffect(() => {
-    const interval = window.setInterval(() => tick(120), 120);
-    return () => window.clearInterval(interval);
+    let frame = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      const delta = Math.min(100, now - last);
+      last = now;
+      if (delta > 0) tick(delta);
+      frame = window.requestAnimationFrame(loop);
+    };
+    frame = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(frame);
   }, [tick]);
 }
 

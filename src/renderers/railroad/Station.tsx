@@ -128,14 +128,14 @@ export function Station({
       />
       <circle cx={0} cy={-halfHeight - 20} r={2.6} fill={color} />
 
-      <text x={0} y={-8} textAnchor="middle" fontSize={14} fill={color} aria-hidden="true">
+      <text x={0} y={-10} textAnchor="middle" fontSize={16} fill={color} aria-hidden="true">
         {TYPE_GLYPH[node.type]}
       </text>
       <text
         x={0}
         y={10}
         textAnchor="middle"
-        fontSize={11}
+        fontSize={12.5}
         fontWeight={600}
         fill={theme.textPrimary}
         style={{ letterSpacing: '0.01em' }}
@@ -144,9 +144,9 @@ export function Station({
       </text>
       <text
         x={0}
-        y={24}
+        y={26}
         textAnchor="middle"
-        fontSize={7.5}
+        fontSize={8.2}
         fill={theme.textMuted}
         style={{ letterSpacing: '0.14em', textTransform: 'uppercase' }}
       >

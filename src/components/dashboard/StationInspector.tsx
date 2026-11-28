@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, memo } from 'react';
 import { executionStatusMeta, theme } from '../../config/theme';
 import { useExecutionStore } from '../../stores/executionStore';
 import { useSimulationStore } from '../../stores/simulationStore';
@@ -6,13 +6,13 @@ import { useUiStore } from '../../stores/uiStore';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { computeStageLoad, findBottleneck } from '../../utils/metrics';
 
-export function StationInspector() {
+function StationInspectorComponent() {
   const workflow = useWorkflowStore((state) => state.workflow);
   const executions = useExecutionStore((state) => state.executions);
   const selectedStageId = useUiStore((state) => state.selectedStageId);
   const selectStage = useUiStore((state) => state.selectStage);
   const selectExecution = useUiStore((state) => state.selectExecution);
-  const simTime = useSimulationStore((state) => state.simTime);
+  const simSeconds = useSimulationStore((state) => Math.floor(state.simTime / 1000));
 
   const node = workflow.nodes.find((item) => item.id === selectedStageId);
 
@@ -89,7 +89,7 @@ export function StationInspector() {
           })}
         {load && load.totalVisits === 0 && (
           <p className="text-[10px] text-slate-600">
-            No executions have reached this station yet · t={Math.floor(simTime / 1000)}s
+            No executions have reached this station yet · t={simSeconds}s
           </p>
         )}
       </div>
@@ -102,3 +102,5 @@ export function StationInspector() {
     </div>
   );
 }
+
+export const StationInspector = memo(StationInspectorComponent);

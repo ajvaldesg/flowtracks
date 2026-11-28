@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, memo } from 'react';
 import type { ApprovalDecision, ApprovalRequest } from '../../domain/approvals';
 import type { WorkflowExecution } from '../../domain/execution';
 import { formatDuration } from '../../utils/metrics';
@@ -82,10 +82,10 @@ function ApprovalCard({
   );
 }
 
-export function ApprovalPanel() {
+function ApprovalPanelComponent() {
   const approvals = useExecutionStore((state) => state.approvals);
   const executions = useExecutionStore((state) => state.executions);
-  const simTime = useSimulationStore((state) => state.simTime);
+  const simSeconds = useSimulationStore((state) => Math.floor(state.simTime / 1000));
 
   const pending = useMemo(
     () => approvals.filter((request) => request.status === 'pending'),
@@ -120,10 +120,12 @@ export function ApprovalPanel() {
             key={request.id}
             request={request}
             execution={executions.find((execution) => execution.id === request.executionId)}
-            waitingSince={simTime - request.requestedAt}
+            waitingSince={simSeconds * 1000 - request.requestedAt}
           />
         ))}
       </div>
     </section>
   );
 }
+
+export const ApprovalPanel = memo(ApprovalPanelComponent);

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, memo } from 'react';
 import { ENVIRONMENTS, SPEEDS, theme } from '../../config/theme';
 import { scenarios } from '../../engine/scenarios';
 import { formatDuration } from '../../utils/metrics';
@@ -48,7 +48,7 @@ function Brand() {
 
 function StatusPill() {
   const running = useSimulationStore((state) => state.running);
-  const simTime = useSimulationStore((state) => state.simTime);
+  const simSeconds = useSimulationStore((state) => Math.floor(state.simTime / 1000));
   return (
     <div
       className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ${
@@ -64,12 +64,14 @@ function StatusPill() {
         aria-hidden="true"
       />
       {running ? 'Simulation running' : 'Simulation paused'}
-      <span className="font-mono text-[10px] text-slate-400">{formatDuration(simTime)}</span>
+      <span className="font-mono text-[10px] text-slate-400">
+        {formatDuration(simSeconds * 1000)}
+      </span>
     </div>
   );
 }
 
-export function Header() {
+function HeaderComponent() {
   const wallClock = useWallClock();
   const running = useSimulationStore((state) => state.running);
   const speed = useSimulationStore((state) => state.speed);
@@ -216,3 +218,5 @@ export function Header() {
     </header>
   );
 }
+
+export const Header = memo(HeaderComponent);

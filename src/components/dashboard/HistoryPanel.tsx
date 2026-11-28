@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, memo } from 'react';
 import { executionStatusMeta, theme } from '../../config/theme';
 import { formatDuration } from '../../utils/metrics';
 import { useExecutionStore } from '../../stores/executionStore';
 import { useUiStore } from '../../stores/uiStore';
 
-export function HistoryPanel() {
+function HistoryPanelComponent() {
   const historyOpen = useUiStore((state) => state.historyOpen);
   const setHistoryOpen = useUiStore((state) => state.setHistoryOpen);
   const selectExecution = useUiStore((state) => state.selectExecution);
@@ -108,3 +108,5 @@ export function HistoryPanel() {
     </div>
   );
 }
+
+export const HistoryPanel = memo(HistoryPanelComponent);

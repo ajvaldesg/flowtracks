@@ -30,21 +30,21 @@ export interface RailroadLayout {
   routes: Record<string, RouteGeometry>;
 }
 
-export const MAP_WIDTH = 1080;
-export const MAP_HEIGHT = 600;
-export const STATION_WIDTH = 118;
-export const STATION_HEIGHT = 68;
+export const MAP_WIDTH = 900;
+export const MAP_HEIGHT = 540;
+export const STATION_WIDTH = 132;
+export const STATION_HEIGHT = 78;
 
 const DEFAULT_POSITIONS: Record<string, Point> = {
-  depot: { x: 110, y: 160 },
-  specification: { x: 300, y: 160 },
-  build: { x: 490, y: 160 },
-  tests: { x: 680, y: 160 },
-  security: { x: 870, y: 160 },
-  review: { x: 870, y: 430 },
-  approval: { x: 680, y: 430 },
-  deploy: { x: 490, y: 430 },
-  production: { x: 300, y: 430 },
+  depot: { x: 82, y: 150 },
+  specification: { x: 260, y: 150 },
+  build: { x: 438, y: 150 },
+  tests: { x: 616, y: 150 },
+  security: { x: 794, y: 150 },
+  review: { x: 794, y: 420 },
+  approval: { x: 616, y: 420 },
+  deploy: { x: 438, y: 420 },
+  production: { x: 260, y: 420 },
 };
 
 function hashOffset(routeId: string): number {
@@ -103,10 +103,10 @@ function routeGeometry(
 
   if (route.from === route.to) {
     const { x, y } = a;
-    const direction = y < MAP_HEIGHT / 2 ? -1 : 1;
+    const direction = -1;
     const p0 = { x: x + STATION_WIDTH / 2 - 8, y };
-    const p1 = { x: x + 120, y: y + direction * 105 };
-    const p2 = { x: x - 120, y: y + direction * 105 };
+    const p1 = { x: x + 118, y: y + direction * 88 };
+    const p2 = { x: x - 118, y: y + direction * 88 };
     const p3 = { x: x - STATION_WIDTH / 2 + 8, y };
     return {
       routeId: route.id,
@@ -194,10 +194,10 @@ export function buildRailroadLayout(workflow: WorkflowDefinition): RailroadLayou
     if (!stations[route.from] || !stations[route.to]) continue;
     routes[route.id] = routeGeometry(route, stations);
   }
-  const maxY = Math.max(...Object.values(stations).map((station) => station.y), MAP_HEIGHT);
+  const maxStationY = Math.max(...Object.values(stations).map((station) => station.y));
   return {
     width: MAP_WIDTH,
-    height: Math.max(MAP_HEIGHT, maxY + 120),
+    height: Math.max(MAP_HEIGHT, maxStationY + 120),
     stations,
     routes,
   };

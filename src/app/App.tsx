@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ApprovalPanel } from '../components/approvals/ApprovalPanel';
 import { HistoryPanel } from '../components/dashboard/HistoryPanel';
 import { MapLegend } from '../components/dashboard/MapLegend';
+import { MapZoomControls } from '../components/dashboard/MapZoomControls';
 import { MetricsBar } from '../components/dashboard/MetricsBar';
 import { StationInspector } from '../components/dashboard/StationInspector';
 import { ExecutionDetailsDrawer } from '../components/details/ExecutionDetailsDrawer';
@@ -28,6 +29,7 @@ export default function App() {
   const selectedExecutionId = useUiStore((state) => state.selectedExecutionId);
   const selectExecution = useUiStore((state) => state.selectExecution);
   const selectStage = useUiStore((state) => state.selectStage);
+  const mapZoom = useUiStore((state) => state.mapZoom);
   const reducedMotion = useReducedMotion();
   const [mobileTab, setMobileTab] = useState<MobileTab>('map');
 
@@ -101,9 +103,11 @@ export default function App() {
               onExecutionSelect={selectExecution}
               onNodeSelect={selectStage}
               simTime={simTime}
+              viewScale={mapZoom}
               reducedMotion={reducedMotion}
             />
             <StationInspector />
+            <MapZoomControls />
             <MapLegend />
           </section>
 
