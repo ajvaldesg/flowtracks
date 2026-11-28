@@ -1,17 +1,32 @@
+import { memo } from 'react';
 import { theme } from '../../config/theme';
 import type { WorkflowNode } from '../../domain/workflow';
-import { STATION_HEIGHT, STATION_WIDTH } from './railroadLayout';
+import { mixHex } from './color';
+import { Building } from './Building';
+import { buildingKindFor, buildingSpec, plotBox, poly, screenPoint } from './city';
+import {
+  ISO_LABEL_HEIGHT,
+  ISO_YARD_OFFSET,
+  type IsoPoint,
+  type IsoStation,
+  stationLabelText,
+} from './isometric';
 
 export interface StationProps {
   node: WorkflowNode;
-  x: number;
-  y: number;
+  /** Projected isometric geometry (plot, label card, yard). */
+  geometry: IsoStation;
   status: 'inactive' | 'active' | 'waiting' | 'failed' | 'passed';
   activeWorkers: number;
   waitingCount: number;
   dockedCount: number;
   bottleneck: boolean;
   selected: boolean;
+  /** Completed releases → product tower floors. */
+  floors: number;
+  /** A release is currently in deploy/production. */
+  activeSite: boolean;
+  reducedMotion?: boolean;
   onSelect: (nodeId: string) => void;
 }
 
@@ -37,26 +52,44 @@ const TYPE_LABEL: Record<WorkflowNode['type'], string> = {
   terminal: 'terminal',
 };
 
-export function Station({
+const CONTAINER_COLORS = [theme.accent, theme.queued, theme.warning, theme.danger, theme.success];
+
+function StationComponent({
   node,
-  x,
-  y,
+  geometry,
   status,
   activeWorkers,
   waitingCount,
   dockedCount,
   bottleneck,
   selected,
+  floors,
+  activeSite,
+  reducedMotion,
   onSelect,
 }: StationProps) {
   const color = STATUS_COLORS[status];
-  const halfWidth = STATION_WIDTH / 2;
-  const halfHeight = STATION_HEIGHT / 2;
+  const kind = buildingKindFor(node);
+  const spec = buildingSpec(kind);
+  const { center, baseRx, baseRy, labelBox, antenna, yard } = geometry;
   const ariaLabel = `${node.label}, ${TYPE_LABEL[node.type]}, status ${status}`;
+
+  const activity =
+    activeWorkers > 0 ? 1 : waitingCount > 0 ? 0.65 : status === 'passed' ? 0.5 : 0.16;
+  const out = { x: labelBox.x + labelBox.width / 2, y: labelBox.y + labelBox.height };
+
+  const workerBase: IsoPoint = screenPoint(geometry, -12, 22, 0.6);
+  const parkedContainers =
+    dockedCount === 0
+      ? [
+          { dx: ISO_YARD_OFFSET - 26, dy: ISO_YARD_OFFSET + 2, color: CONTAINER_COLORS[1]! },
+          { dx: ISO_YARD_OFFSET + 12, dy: ISO_YARD_OFFSET - 2, color: CONTAINER_COLORS[2]! },
+          { dx: ISO_YARD_OFFSET - 24, dy: ISO_YARD_OFFSET + 10, color: CONTAINER_COLORS[0]! },
+        ]
+      : [];
 
   return (
     <g
-      transform={`translate(${x} ${y})`}
       role="button"
       tabIndex={0}
       aria-label={ariaLabel}
@@ -76,117 +109,112 @@ export function Station({
       <title>{ariaLabel}</title>
 
       {bottleneck && (
-        <rect
-          x={-halfWidth - 10}
-          y={-halfHeight - 10}
-          width={STATION_WIDTH + 20}
-          height={STATION_HEIGHT + 20}
-          rx={14}
+        <ellipse
+          cx={center.x}
+          cy={center.y}
+          rx={baseRx + 12}
+          ry={baseRy + 8}
           fill="none"
           stroke={theme.warning}
-          strokeDasharray="6 5"
-          strokeOpacity={0.7}
+          strokeWidth={1.1}
+          strokeDasharray="5 4"
+          strokeOpacity={0.75}
           className="ft-bottleneck"
         />
       )}
 
-      {/* soft status glow */}
-      <rect
-        x={-halfWidth - 4}
-        y={-halfHeight - 4}
-        width={STATION_WIDTH + 8}
-        height={STATION_HEIGHT + 8}
-        rx={12}
-        fill={color}
-        opacity={status === 'inactive' ? 0.04 : 0.09}
+      {/* dock platform, parked cargo and ×N badge */}
+      <g aria-hidden="true">
+        <polygon
+          points={poly(yard.polygon)}
+          fill="#0b1523"
+          fillOpacity={0.92}
+          stroke={mixHex('#16243a', color, 0.2)}
+          strokeWidth={0.9}
+        />
+        <polygon
+          points={poly(
+            yard.polygon.map((point) => ({
+              x: yard.center.x + (point.x - yard.center.x) * 0.84,
+              y: yard.center.y + (point.y - yard.center.y) * 0.84,
+            })),
+          )}
+          fill="none"
+          stroke="#1c2a42"
+          strokeWidth={0.6}
+          strokeOpacity={0.7}
+        />
+        {parkedContainers.map((cargo, index) => {
+          const box = plotBox(geometry, cargo.dx, cargo.dy, 5.6, 3.4, 0.4, 4.6);
+          return (
+            <g key={index}>
+              <polygon
+                points={poly(box.leftFace)}
+                fill={mixHex(cargo.color, '#000000', 0.4)}
+                stroke="#050c17"
+                strokeWidth={0.4}
+              />
+              <polygon
+                points={poly(box.rightFace)}
+                fill={mixHex(cargo.color, '#000000', 0.55)}
+                stroke="#050c17"
+                strokeWidth={0.4}
+              />
+              <polygon
+                points={poly(box.top)}
+                fill={mixHex(cargo.color, '#ffffff', 0.18)}
+                stroke="#050c17"
+                strokeWidth={0.4}
+              />
+            </g>
+          );
+        })}
+        {dockedCount > 1 && (
+          <g>
+            <rect
+              x={yard.polygon[1]!.x - 12}
+              y={yard.polygon[1]!.y - 3}
+              width={22}
+              height={11}
+              rx={3}
+              fill={theme.background}
+              fillOpacity={0.92}
+              stroke="#1c2a42"
+              strokeWidth={0.6}
+            />
+            <text
+              x={yard.polygon[1]!.x - 1}
+              y={yard.polygon[1]!.y + 5}
+              textAnchor="middle"
+              fontSize={8}
+              fontWeight={700}
+              fill={theme.accent}
+            >
+              ×{dockedCount}
+            </text>
+          </g>
+        )}
+      </g>
+
+      <Building
+        node={node}
+        geometry={geometry}
+        statusColor={color}
+        activity={activity}
+        floors={floors}
+        activeSite={activeSite}
+        reducedMotion={reducedMotion}
       />
 
-      {/* abstract terminal building */}
-      <rect
-        x={-halfWidth}
-        y={-halfHeight}
-        width={STATION_WIDTH}
-        height={STATION_HEIGHT}
-        rx={9}
-        fill={theme.surface}
-        stroke={selected ? color : theme.border}
-        strokeWidth={selected ? 2 : 1.2}
-      />
-      <path
-        d={`M ${-halfWidth + 10} ${-halfHeight} L ${-halfWidth + 10} ${halfHeight} M ${halfWidth - 10} ${-halfHeight} L ${halfWidth - 10} ${halfHeight}`}
-        stroke={theme.border}
-        strokeWidth={1}
-        opacity={0.6}
-      />
-      <line
-        x1={0}
-        y1={-halfHeight}
-        x2={0}
-        y2={-halfHeight - 18}
-        stroke={color}
-        strokeOpacity={0.6}
-      />
-      <circle cx={0} cy={-halfHeight - 20} r={2.6} fill={color} />
-
-      <text x={0} y={-10} textAnchor="middle" fontSize={16} fill={color} aria-hidden="true">
-        {TYPE_GLYPH[node.type]}
-      </text>
-      <text
-        x={0}
-        y={10}
-        textAnchor="middle"
-        fontSize={12.5}
-        fontWeight={600}
-        fill={theme.textPrimary}
-        style={{ letterSpacing: '0.01em' }}
-      >
-        {node.label.length > 17 ? `${node.label.slice(0, 16)}…` : node.label}
-      </text>
-      <text
-        x={0}
-        y={26}
-        textAnchor="middle"
-        fontSize={8.2}
-        fill={theme.textMuted}
-        style={{ letterSpacing: '0.14em', textTransform: 'uppercase' }}
-      >
-        {TYPE_LABEL[node.type]}
-      </text>
-
-      {waitingCount > 0 && (
-        <g transform={`translate(${halfWidth - 12} ${-halfHeight + 8})`}>
-          <circle r={7} fill={theme.warning} opacity={0.16} />
-          <text textAnchor="middle" y={3} fontSize={8} fill={theme.warning} fontWeight={700}>
-            {waitingCount}
-          </text>
-        </g>
-      )}
-
-      {dockedCount > 1 && (
-        <g transform={`translate(${-halfWidth + 9} ${-halfHeight + 8})`}>
-          <rect
-            x={-4}
-            y={-5}
-            width={22}
-            height={11}
-            rx={3}
-            fill={theme.background}
-            opacity={0.75}
-          />
-          <text x={7} y={3} textAnchor="middle" fontSize={8} fill={theme.accent} fontWeight={700}>
-            ×{dockedCount}
-          </text>
-        </g>
-      )}
-
+      {/* workers on the plot edge */}
       {activeWorkers > 0 && (
-        <g transform={`translate(${-halfWidth + 13} ${halfHeight - 9})`} aria-hidden="true">
+        <g aria-hidden="true">
           {Array.from({ length: Math.min(activeWorkers, 3) }, (_, index) => (
             <circle
               key={index}
-              cx={index * 7}
-              cy={0}
-              r={2.1}
+              cx={workerBase.x + (index - 1) * 5.4}
+              cy={workerBase.y - 2}
+              r={1.9}
               fill={theme.accent}
               className="ft-worker"
               style={{ animationDelay: `${index * 160}ms` }}
@@ -194,6 +222,91 @@ export function Station({
           ))}
         </g>
       )}
+
+      {/* floating label card — upright text, short leader line */}
+      <line
+        x1={antenna.to.x}
+        y1={antenna.to.y}
+        x2={out.x}
+        y2={out.y}
+        stroke={color}
+        strokeOpacity={0.4}
+        strokeWidth={0.9}
+        strokeDasharray="2 2"
+      />
+      <rect
+        x={labelBox.x}
+        y={labelBox.y}
+        width={labelBox.width}
+        height={ISO_LABEL_HEIGHT}
+        rx={5}
+        fill="#060d18"
+        fillOpacity={0.94}
+        stroke={mixHex(theme.border, color, status === 'inactive' ? 0.15 : 0.5)}
+        strokeWidth={0.9}
+      />
+      <circle cx={labelBox.x + 8} cy={labelBox.y + 11} r={2.6} fill={color} />
+      <text
+        x={labelBox.x + 15}
+        y={labelBox.y + 14.5}
+        fontSize={12}
+        fontWeight={600}
+        fill={theme.textPrimary}
+        style={{ letterSpacing: '0.01em' }}
+      >
+        {stationLabelText(node.label)}
+      </text>
+      <text
+        x={labelBox.x + 15}
+        y={labelBox.y + 26}
+        fontSize={7.4}
+        fill={color}
+        opacity={0.9}
+        aria-hidden="true"
+      >
+        {TYPE_GLYPH[node.type]}
+      </text>
+      <text
+        x={labelBox.x + 24}
+        y={labelBox.y + 26}
+        fontSize={7.4}
+        fill={theme.textMuted}
+        style={{ letterSpacing: '0.13em' }}
+        aria-hidden="true"
+      >
+        {spec.name.toUpperCase()}
+      </text>
+
+      {waitingCount > 0 && (
+        <g>
+          <circle
+            cx={labelBox.x + labelBox.width + 9}
+            cy={labelBox.y + 10}
+            r={7}
+            fill={theme.background}
+            fillOpacity={0.9}
+          />
+          <circle
+            cx={labelBox.x + labelBox.width + 9}
+            cy={labelBox.y + 10}
+            r={5.4}
+            fill={theme.warning}
+            fillOpacity={0.18}
+          />
+          <text
+            x={labelBox.x + labelBox.width + 9}
+            y={labelBox.y + 13}
+            textAnchor="middle"
+            fontSize={7.6}
+            fontWeight={700}
+            fill={theme.warning}
+          >
+            {waitingCount}
+          </text>
+        </g>
+      )}
     </g>
   );
 }
+
+export const Station = memo(StationComponent);

@@ -10,7 +10,7 @@ const LEGEND = [
   { label: 'Queued', color: theme.queued, glyph: '◆' },
 ];
 
-function MapLegendComponent() {
+function MapLegendComponent({ productFloors = 0 }: { productFloors?: number }) {
   const selectedStageId = useUiStore((state) => state.selectedStageId);
   const selectStage = useUiStore((state) => state.selectStage);
 
@@ -28,6 +28,15 @@ function MapLegendComponent() {
           {item.label}
         </span>
       ))}
+      <span
+        className="flex items-center gap-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-200"
+        aria-label={`Product tower, ${productFloors} floors`}
+      >
+        <span aria-hidden="true" className="text-emerald-300">
+          ▲
+        </span>
+        Product tower · {productFloors} {productFloors === 1 ? 'floor' : 'floors'}
+      </span>
       {selectedStageId && (
         <button
           type="button"

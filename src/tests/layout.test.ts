@@ -6,10 +6,34 @@ import {
   STATION_HEIGHT,
   STATION_WIDTH,
 } from '../renderers/railroad/railroadLayout';
+import {
+  ISO_VIEWBOX_HEIGHT,
+  ISO_VIEWBOX_WIDTH,
+  buildIsoScene,
+  convexPolygonsOverlap,
+  pointInPolygon,
+} from '../renderers/railroad/isometric';
+import { actualTopHeight, buildingKindFor, buildingSpec } from '../renderers/railroad/city';
+
+const layout = buildRailroadLayout(defaultWorkflow);
+const labels = Object.fromEntries(defaultWorkflow.nodes.map((node) => [node.id, node.label]));
+
+function cityScene(floors: number) {
+  const heights = Object.fromEntries(
+    defaultWorkflow.nodes.map((node) => {
+      const kind = buildingKindFor(node);
+      return [
+        node.id,
+        kind === 'product' ? actualTopHeight(kind, floors) + 8 : buildingSpec(kind).height,
+      ];
+    }),
+  );
+  return buildIsoScene(layout, { labels, heights, labelShift: { production: -52 } });
+}
+
+const scene = cityScene(0);
 
 describe('railroad layout', () => {
-  const layout = buildRailroadLayout(defaultWorkflow);
-
   it('routes recovery tracks without crossing station buildings', () => {
     const violations: string[] = [];
 
@@ -39,6 +63,142 @@ describe('railroad layout', () => {
       expect(station.x).toBeLessThan(layout.width - STATION_WIDTH / 2 - 8);
       expect(station.y).toBeGreaterThan(STATION_HEIGHT / 2 + 8);
       expect(station.y).toBeLessThan(layout.height - STATION_HEIGHT / 2 - 8);
+    }
+  });
+});
+
+describe('isometric layout', () => {
+  it('fits the projected scene, labels and yards inside the 900×620 frame', () => {
+    for (const station of Object.values(scene.stations)) {
+      for (const point of [...station.footprint, ...station.topFace, ...station.yard.polygon]) {
+        expect(point.x).toBeGreaterThan(0);
+        expect(point.x).toBeLessThan(ISO_VIEWBOX_WIDTH);
+        expect(point.y).toBeGreaterThan(0);
+        expect(point.y).toBeLessThan(ISO_VIEWBOX_HEIGHT);
+      }
+      expect(station.labelBox.x).toBeGreaterThan(0);
+      expect(station.labelBox.y).toBeGreaterThan(0);
+      expect(station.labelBox.x + station.labelBox.width).toBeLessThan(ISO_VIEWBOX_WIDTH);
+      expect(station.labelBox.y + station.labelBox.height).toBeLessThan(ISO_VIEWBOX_HEIGHT);
+    }
+
+    for (const route of Object.values(scene.routes)) {
+      for (const point of route.samples) {
+        expect(point.x).toBeGreaterThan(0);
+        expect(point.x).toBeLessThan(ISO_VIEWBOX_WIDTH);
+        expect(point.y).toBeGreaterThan(0);
+        expect(point.y).toBeLessThan(ISO_VIEWBOX_HEIGHT);
+      }
+    }
+  });
+
+  it('projects station footprints as non-overlapping rhombi', () => {
+    const stations = Object.values(scene.stations);
+    const overlaps: string[] = [];
+
+    for (let i = 0; i < stations.length; i += 1) {
+      for (let j = i + 1; j < stations.length; j += 1) {
+        if (convexPolygonsOverlap(stations[i]!.footprint, stations[j]!.footprint)) {
+          overlaps.push(`${stations[i]!.nodeId} ↔ ${stations[j]!.nodeId}`);
+        }
+      }
+    }
+
+    expect(overlaps).toEqual([]);
+  });
+
+  it('keeps projected routes clear of uninvolved station footprints', () => {
+    const violations: string[] = [];
+
+    for (const route of Object.values(scene.routes)) {
+      for (const sample of route.samples) {
+        for (const station of Object.values(scene.stations)) {
+          if (station.nodeId === route.from || station.nodeId === route.to) continue;
+          if (pointInPolygon(sample, station.footprint)) {
+            violations.push(
+              `${route.routeId} crosses ${station.nodeId} at (${Math.round(sample.x)},${Math.round(sample.y)})`,
+            );
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('keeps floating station labels clear of other blocks and dock platforms', () => {
+    const stations = Object.values(scene.stations);
+    const violations: string[] = [];
+
+    for (const station of stations) {
+      const { x, y, width, height } = station.labelBox;
+      const label = [
+        { x, y },
+        { x: x + width, y },
+        { x: x + width, y: y + height },
+        { x, y: y + height },
+      ];
+      for (const other of stations) {
+        if (other.nodeId === station.nodeId) continue;
+        if (convexPolygonsOverlap(label, other.footprint, 0)) {
+          violations.push(`label ${station.nodeId} overlaps block ${other.nodeId}`);
+        }
+        if (convexPolygonsOverlap(label, other.yard.polygon, 0)) {
+          violations.push(`label ${station.nodeId} overlaps yard ${other.nodeId}`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('reserves vertical space for the tallest city volumes', () => {
+    for (const station of Object.values(scene.stations)) {
+      const node = defaultWorkflow.nodes.find((item) => item.id === station.nodeId)!;
+      const spec = buildingSpec(buildingKindFor(node));
+      expect(station.labelBox.y + station.labelBox.height).toBeLessThan(station.center.y);
+      expect(spec.height).toBeGreaterThan(20);
+    }
+    // The product tower plot keeps its label above the roof volume.
+    const tower = scene.stations.production!;
+    expect(tower.labelBox.y).toBeLessThan(tower.center.y - 60);
+  });
+
+  it('keeps the city readable with a fully built product tower', () => {
+    const tall = cityScene(14);
+    const tower = tall.stations.production!;
+    const depot = tall.stations.depot!;
+    expect(tower.labelBox.y).toBeLessThan(tower.center.y);
+    // The landmark label is shifted left so a 14-floor tower does not collide with
+    // the depot block behind it.
+    expect(
+      convexPolygonsOverlap(
+        [
+          { x: tower.labelBox.x, y: tower.labelBox.y },
+          { x: tower.labelBox.x + tower.labelBox.width, y: tower.labelBox.y },
+          {
+            x: tower.labelBox.x + tower.labelBox.width,
+            y: tower.labelBox.y + tower.labelBox.height,
+          },
+          { x: tower.labelBox.x, y: tower.labelBox.y + tower.labelBox.height },
+        ],
+        depot.footprint,
+        0,
+      ),
+    ).toBe(false);
+    for (const point of tower.footprint) {
+      expect(point.x).toBeGreaterThan(0);
+      expect(point.y).toBeGreaterThan(0);
+      expect(point.x).toBeLessThan(ISO_VIEWBOX_WIDTH);
+      expect(point.y).toBeLessThan(ISO_VIEWBOX_HEIGHT);
+    }
+  });
+
+  it('places the dock platform in front of the station block, not on its roof', () => {
+    for (const station of Object.values(scene.stations)) {
+      const blockBottom = Math.max(...station.footprint.map((point) => point.y));
+      const yardTop = Math.min(...station.yard.polygon.map((point) => point.y));
+      expect(yardTop).toBeGreaterThanOrEqual(blockBottom - 6);
     }
   });
 });

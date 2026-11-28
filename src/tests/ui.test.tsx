@@ -55,7 +55,7 @@ describe('railroad renderer', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /RUN-1042/i })).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: /Software Delivery railroad map/i }),
+      screen.getByRole('img', { name: /Software Delivery isometric city map/i }),
     ).toBeInTheDocument();
   });
 

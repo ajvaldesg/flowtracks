@@ -34,6 +34,9 @@ export const MAP_WIDTH = 900;
 export const MAP_HEIGHT = 540;
 export const STATION_WIDTH = 132;
 export const STATION_HEIGHT = 78;
+/** Ground footprint (world units) used by the isometric station block. */
+export const STATION_FOOTPRINT_HALF_WIDTH = 44;
+export const STATION_FOOTPRINT_HALF_DEPTH = 24;
 
 const DEFAULT_POSITIONS: Record<string, Point> = {
   depot: { x: 82, y: 150 },
@@ -86,8 +89,8 @@ function boundaryPoint(from: Point, to: Point): Point {
   const length = Math.hypot(dx, dy) || 1;
   const ux = dx / length;
   const uy = dy / length;
-  const halfWidth = STATION_WIDTH / 2 + 4;
-  const halfHeight = STATION_HEIGHT / 2 + 6;
+  const halfWidth = STATION_FOOTPRINT_HALF_WIDTH + 4;
+  const halfHeight = STATION_FOOTPRINT_HALF_DEPTH + 4;
   const tx = Math.abs(ux) > 1e-6 ? halfWidth / Math.abs(ux) : Number.POSITIVE_INFINITY;
   const ty = Math.abs(uy) > 1e-6 ? halfHeight / Math.abs(uy) : Number.POSITIVE_INFINITY;
   const distance = Math.min(tx, ty) + 4;

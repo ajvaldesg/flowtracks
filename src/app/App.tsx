@@ -10,6 +10,7 @@ import { EventFeed } from '../components/events/EventFeed';
 import { Header } from '../components/layout/Header';
 import { getScenario } from '../engine/scenarios';
 import { useReducedMotion, useSimulationDriver } from '../hooks';
+import { productFloors } from '../renderers/railroad/city';
 import { RailroadMap } from '../renderers/railroad/RailroadMap';
 import { useExecutionStore } from '../stores/executionStore';
 import { useSimulationStore } from '../stores/simulationStore';
@@ -39,6 +40,7 @@ export default function App() {
 
   const scenario = useMemo(() => getScenario(scenarioId), [scenarioId]);
   const bottleneckId = useMemo(() => findBottleneck(workflow, executions), [workflow, executions]);
+  const towerFloors = useMemo(() => productFloors(executions), [executions]);
   const bottleneckLabel = workflow.nodes.find((node) => node.id === bottleneckId)?.label;
 
   return (
@@ -108,7 +110,7 @@ export default function App() {
             />
             <StationInspector />
             <MapZoomControls />
-            <MapLegend />
+            <MapLegend productFloors={towerFloors} />
           </section>
 
           <aside
