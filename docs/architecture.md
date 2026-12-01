@@ -40,6 +40,19 @@ speed and advances a **simulation clock**. Pausing simply stops the clock; no ti
 Executions, approvals and events are synced only when an event is emitted, so panels do not
 re-render on every frame while trains move.
 
+## Conditional routing
+
+`WorkflowRoute.when` is an optional `Record<string, string>` guard compared against
+`execution.metadata` (string equality). `selectSuccessRoute(workflow, nodeId, metadata)` applies
+deterministic precedence: guarded routes whose guard matches (declaration order) first, then the
+first unguarded `success`/`start` route. Recovery conditions never take guards, so retry/failure
+behaviour is unchanged.
+
+The default workflow uses this for a real docs-only bypass (`tests → review`, skipping
+`security`), and the `docs-only` scenario spawns one flagged and one normal release to
+demonstrate both paths. The renderer draws a switch marker wherever a node has more than one
+forward route, so alternative geometry always corresponds to a real edge.
+
 ## Determinism
 
 - `createRng(seed)` is mulberry32; every random choice (durations, failures) uses this RNG.
@@ -67,6 +80,8 @@ speed and replay behave uniformly.
 
 - Train position = docking position, or interpolation of the route's cubic Bézier at
   `(simTime - transition.startAt) / duration`.
+- Districts sit on a hand-placed organic plan with per-district rotations; routes are cubic
+  Béziers with a deterministic lateral bow, trimmed to each rotated plot boundary.
 - The railroad renderer projects world coordinates through a fixed 30° isometric transform
   (`src/renderers/railroad/isometric.ts`). Because the projection is affine, trains interpolate
   on the projected Bézier; rotations come from its tangent. Buildings are projected volumes
@@ -112,9 +127,9 @@ Snapshots are cloned at the engine boundary so React never observes mutated engi
   snapshots are cloned only when an event is emitted.
 - The map re-renders on clock ticks; the isometric scene is built once per workflow (and when the
   tower floor count changes) and memoised — 9 districts, 15 routes, ~1.1k SVG nodes. Sleepers are
-  one multi-segment path per route; `Track`, `Station`, `Building`, the backdrop and the skyline
-  are memoised, so per tick only train groups reconcile. Measured 57 fps with the concurrent
-  scenario in headless Edge.
+  one multi-segment path per route; `Track`, `Station`, `Building`, the backdrop, the skyline and
+  the static city context are memoised, so per tick only train groups reconcile. Measured 57–60
+  fps with the concurrent scenario in headless Edge.
 - Event feed renders the last 60 filtered events.
 - Selectors return primitives or stable arrays; derived arrays are memoised in components.
 

@@ -15,13 +15,15 @@ data, providers are adapters and renderers implement a shared contract.
 
 ## Product overview
 
-- **FlowTracks City**: an isometric 2.5D city where every workflow stage is its own building —
-  warehouse yard, design studio, factory, QA lab, security vault, review offices, civic hall and
-  logistics hub — connected by elevated two-rail tracks. Freight trains carry containers between
-  districts, dock yards hold parked cargo, and `production` is a product tower that gains one
-  floor per completed release (max 14). Accessible, interactive SVG with map zoom (100–200%).
-  No WebGL, no canvas.
-- Data-driven workflow definition (nodes, routes, durations, retry limits, human gates).
+- **FlowTracks City**: an organic isometric 2.5D city — hand-placed districts at varied angles,
+  curved two-rail tracks with real switches, and buildings with their own architecture
+  (warehouse yard, design studio, factory, QA lab, security vault, review offices, civic hall,
+  logistics hub). Freight trains carry containers between districts, dock yards hold parked
+  cargo, and `production` is a stepped product tower that gains one floor per completed release
+  (max 14). Accessible, interactive SVG with map zoom. No WebGL, no canvas.
+- Data-driven workflow definition (nodes, routes, durations, retry limits, human gates) with
+  **conditional routes**: `when` guards on execution metadata drive real bypasses (docs-only
+  changes skip Security).
 - Product tower that grows with completed releases (`floors = min(14, completed)`), plus a
   `Product tower · N floors` HUD chip.
 - Multiple concurrent executions with seeded, deterministic behaviour.
@@ -33,6 +35,10 @@ data, providers are adapters and renderers implement a shared contract.
 - Summary metrics, bottleneck highlighting, pause/resume, speed (0.5×–4×), replay and reset.
 - Responsive desktop-first layout; mobile gets a map/activity tab split and horizontal pan.
 - Respects `prefers-reduced-motion`.
+
+### Product tower
+
+![Product tower at five releases](docs/screenshots/city-product-tower.png)
 
 ## Local development
 
@@ -130,6 +136,7 @@ Launch any scenario from the header selector:
 | Deployment failure + retry     | Deploy retry loop                  |
 | Multiple concurrent executions | Five staggered trains              |
 | Bottleneck at Automated Tests  | Slower stages and queue contention |
+| Docs-only bypass               | Conditional route skips Security for docs-only releases |
 
 Scenarios are pure data in `src/engine/scenarios.ts`; add one by appending an object.
 
@@ -196,10 +203,11 @@ Coverage includes: workflow validation, engine determinism, pause/resume, speed 
 routing, human approval and rejection, concurrent executions, replay consistency, event
 filtering, selection, layout geometry (no tracks crossing stations), isometric projection maths
 (known coordinates, ground-plane invertibility, Bézier affine invariance, viewport fitting),
-city mapping (building kind per node, fallback by type), product tower floors (0/1/5/cap and
-active-site detection), projected footprints/labels/routes (no overlaps, nothing outside the
-frame, fully built tower), reduced-motion rendering and accessibility names for buildings and
-trains.
+city mapping (building kind per node, fallback by type), conditional routing (`when` precedence,
+docs-only bypass skips Security, normal releases still scan), product tower floors (0/1/5/cap
+and active-site detection), projected footprints/labels/routes (no overlaps, nothing outside the
+frame, fully built tower, background blocks clear of rails), reduced-motion rendering and
+accessibility names for buildings and trains.
 
 ## Current limitations
 
@@ -210,9 +218,12 @@ trains.
 - No persistence: refresh restarts the simulation. History is in-memory.
 - Replay is deterministic scenario restart plus event-log reconstruction; there is no scrubbing
   UI for historical timelines yet.
-- The railroad map pans horizontally on narrow screens rather than offering pinch-zoom.
+- The isometric map fits narrow screens at 100% and hides building signs below 640 px (the
+  station inspector identifies a tapped district); there is no pinch-zoom, only the zoom buttons.
 - The isometric view is a fixed 30° projection: the city cannot be freely rotated or orbited, and
   occlusion is handled by painter ordering rather than a depth buffer.
+- Conditional routes are evaluated on execution metadata only (no expressions); all `when` values
+  are string equality checks.
 - Building detail is hand-authored per architecture kind; arbitrary workflow node ids reuse the
   closest archetype by node type instead of generating new architecture.
 - Approvals are local UI actions with no authentication or audit backend.

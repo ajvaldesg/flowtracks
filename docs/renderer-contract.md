@@ -64,11 +64,27 @@ Consequences and invariants:
 - Text is **not** projected: station labels, glyphs and train ids are drawn upright in screen
   space so they stay readable at every angle.
 
+### Organic plan and curved rails
+
+Districts are hand-placed on an irregular S-plan (`railroadLayout.ts`), not on a grid: varied
+spacing, varied depth and a per-district rotation (up to ~11°) so buildings face the rails.
+Plot sizes are architecture-driven (factory 48×28, office 34×20, …), and route endpoints are
+trimmed to the rotated plot boundary.
+
+- Every forward route is a cubic Bézier with a deterministic lateral bow, so a train leaves one
+  district and arrives at another along a curve.
+- Recovery routes bow strongly toward the map centre (or make a U below their row) and stay
+  dashed coral.
+- Districts with more than one forward route get a visible **switch marker** at the route start,
+  because the alternative path is a real conditional edge — not decoration.
+- Background chrome: static skyline, street strips per plot, a central plaza with a monument,
+  and non-interactive filler blocks. Tests assert fillers/monument never sit on a rail or a plot.
+
 ### City districts (buildings)
 
 Every workflow node is a district building with its own architecture, all built from projected
-axis-aligned volumes (`isoBox`) with a lit top face, two shaded facades, ground shadow, sidewalk
-plinth, a thin street strip, a lamp and two trees:
+volumes (`isoBox`, rotated in the ground plane) with a lit top face, shaded facades, ground
+shadow, sidewalk plinth, a thin street strip, a lamp and two trees:
 
 | Node            | Kind      | Architecture                                                          |
 | --------------- | --------- | --------------------------------------------------------------------- |
@@ -88,9 +104,12 @@ lighting never flickers between frames. Inactive plots are dimmer; active plots 
 their plinth and signage. Unknown node ids fall back by node type (queue → warehouse,
 automated → factory, human → civic, terminal → office).
 
-A floating label card sits above each building on a short leader line: name, type glyph, the
-architecture name and a status dot. The product landmark shifts its card left so a fully built
-tower never covers the depot behind it.
+Each building has exactly **one** upright sign: a single-line card with a status dot, the type
+glyph and the stage name, attached by a short leader. A deterministic placement pass tries
+nearest offsets and guarantees that no sign overlaps another sign, a foreign footprint or a dock
+yard, and that every sign stays inside the frame. On narrow screens (≤640 px) signs are hidden
+because the whole city is fitted at 100% and the text would be unreadable; tapping a district
+opens the station inspector instead.
 
 All of it is still inside the `<g role="button" tabIndex={0} aria-label=…>`, so keyboard
 activation, focus rings, `aria-pressed` and the accessible name are unchanged.
@@ -101,13 +120,15 @@ activation, focus rings, `aria-pressed` and the accessible name are unchanged.
 
 - `floors = min(14, completedExecutions)` (completed status only, no new domain state),
   computed in `city.ts` and asserted for 0 / 1 / 5 / cap.
+- Floors are stepped: half extents shrink every four floors, and every floor ends in a darker
+  cornice band, so the floor count is legible without text (five releases read as five bands).
 - 0 releases = cleared site (dashed footprint, crane, "SITE CLEARED"); each completed release
-  adds a floor with lit windows, a parapet outline and a brief fade-in (`.ft-floor-rise`,
-  disabled under reduced motion). The newest floor is highlighted.
-- The tower crane and scaffolding brighten while a release is genuinely in `deploy`/`production`;
-  there is no perpetual animation.
-- A `PRODUCT · N RELEASES` plate sits on the foundation, and the map HUD shows
-  `Product tower · N floors` next to the legend.
+  adds a floor with lit windows and a brief fade-in (`.ft-floor-rise`, disabled under reduced
+  motion). The newest floor is highlighted; a finished tower gets a roof cap.
+- The tower crane and scaffolding exist while the tower is under construction and brighten only
+  while a release is genuinely in `deploy`/`production`; there is no perpetual animation.
+- A `PRODUCT · N RELEASES` plate is anchored to the foundation base (not floating), and the map
+  HUD shows `Product tower · N floors` next to the legend.
 - The scene reserves the tower's vertical space so growth never rescales the map.
 
 ### Elevated tracks and freight trains
@@ -123,8 +144,10 @@ activation, focus rings, `aria-pressed` and the accessible name are unchanged.
 - Orientation comes from the projected tangent; ids stay upright.
 - Dock yards under every building are projected platforms; when no train is parked they show
   stacked cargo and small containers, and clusters show a `×N` badge.
-- Depth order: routes, then buildings sorted by ground `y`, then trains sorted by `y`, so nearer
-  objects paint last.
+- Depth order: backdrop/fillers, routes, buildings sorted by ground `y`, then trains sorted by
+  `y`, so nearer objects paint last.
+- Mobile: the SVG has no minimum width; the city fits the panel at 100% (no clipped buildings,
+  no page overflow). Zoom above 100% pans inside the map panel only.
 
 ### City implementation files
 
