@@ -149,3 +149,44 @@ describe('simulation engine', () => {
     expect(execution.transition?.to).toBe('build');
   });
 });
+
+describe('conditional docs-only bypass', () => {
+  it('routes the docs-only release through review and scans the normal one', () => {
+    const engine = new SimulationEngine(defaultWorkflow, 'docs-only');
+    for (let index = 0; index < 400; index += 1) engine.advance(250);
+
+    const events = engine.getSnapshot().events;
+    const routedTo = (executionId: string) =>
+      events
+        .filter((event) => event.type === 'stage.queued' && event.executionId === executionId)
+        .map((event) => String(event.metadata.routeId ?? ''));
+
+    const docsRun = routedTo('RUN-1042');
+    const normalRun = routedTo('RUN-1043');
+
+    expect(docsRun).toContain('tests-review-docs');
+    expect(docsRun).not.toContain('tests-security');
+    expect(normalRun).toContain('tests-security');
+    expect(normalRun).not.toContain('tests-review-docs');
+
+    const visited = (executionId: string) =>
+      new Set(
+        events
+          .filter((event) => event.executionId === executionId)
+          .map((event) => event.stageId)
+          .filter(Boolean),
+      );
+    expect(visited('RUN-1042').has('security')).toBe(false);
+    expect(visited('RUN-1043').has('security')).toBe(true);
+  });
+
+  it('carries the docsOnly flag on the execution metadata', () => {
+    const engine = new SimulationEngine(defaultWorkflow, 'docs-only');
+    engine.advance(2600);
+    const executions = Object.values(engine.getSnapshot().executions);
+    expect(executions).toHaveLength(2);
+    const docs = executions.find((execution) => execution.metadata.docsOnly === 'true');
+    expect(docs?.id).toBe('RUN-1042');
+    expect(executions.find((execution) => execution.id === 'RUN-1043')?.metadata.docsOnly).toBeUndefined();
+  });
+});

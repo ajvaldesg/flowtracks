@@ -20,6 +20,8 @@ export interface SimulationScenario {
   titles: string[];
   authors: string[];
   branches: string[];
+  /** Per-spawn metadata merged into the execution (index-aligned with spawnCount). */
+  spawnMetadata?: Array<Record<string, string>>;
 }
 
 const titles = [
@@ -47,6 +49,22 @@ export const scenarios: SimulationScenario[] = [
     titles,
     authors: ['A. Rivera', 'M. Chen', 'S. Okafor'],
     branches: ['feature/checkout-intents', 'fix/session-rotation', 'telemetry/stage-metrics'],
+  },
+  {
+    id: 'docs-only',
+    name: 'Docs-only bypass',
+    description:
+      'Two releases: the docs-only one takes the tests → review bypass and skips Security; the normal one is scanned.',
+    seed: 3072,
+    durationScale: 0.75,
+    spawnCount: 2,
+    spawnIntervalMs: 1600,
+    approvalMode: 'auto',
+    autoApproveDelayMs: 3000,
+    titles: ['docs(guides): clarify provider setup', 'feat(billing): add usage export'],
+    authors: ['A. Rivera', 'M. Chen'],
+    branches: ['docs/provider-setup', 'feature/usage-export'],
+    spawnMetadata: [{ docsOnly: 'true' }, {}],
   },
   {
     id: 'build-retry',

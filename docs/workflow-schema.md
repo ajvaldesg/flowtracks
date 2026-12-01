@@ -35,6 +35,8 @@ interface WorkflowRoute {
   condition:
     'start' | 'success' | 'failure' | 'retry' | 'approved' | 'rejected' | 'changes_requested';
   label?: string;
+  /** Optional guard: every entry must equal the execution metadata value. */
+  when?: Record<string, string>;
 }
 ```
 
@@ -49,7 +51,8 @@ interface WorkflowRoute {
 5. `failureProbability` is within `[0, 1]`.
 6. Route ids are unique; endpoints reference known nodes.
 7. Self-loops require the `retry` condition.
-8. `startNodeId` (or a queue node) exists and resolves.
+8. `when` is an object whose values are strings (when present).
+9. `startNodeId` (or a queue node) exists and resolves.
 
 Invalid definitions are rejected by the store and by the `SimulationEngine` constructor.
 
@@ -65,6 +68,29 @@ Invalid definitions are rejected by the store and by the `SimulationEngine` cons
 | `rejected`          | Human approval rejected                 |
 | `changes_requested` | Review/approval requests changes        |
 
+Guard precedence for forward routes (`success` / `start`), implemented by
+`selectSuccessRoute` in `src/domain/workflow.ts`:
+
+1. **Guarded routes first.** Routes with `when` whose every key equals `execution.metadata` are
+   candidates; the first one in declaration order wins.
+2. **Unguarded fallback.** If no guard matches, the first route without `when` wins.
+
+Guards never apply to recovery conditions (`failure`, `retry`, `rejected`, `changes_requested`),
+and a non-matching guarded route is skipped entirely. This lets a workflow keep the common path
+first and append conditional bypasses after it.
+
+```jsonc
+{ "id": "tests-security", "from": "tests", "to": "security", "condition": "success" },
+{
+  "id": "tests-review-docs",
+  "from": "tests",
+  "to": "review",
+  "condition": "success",
+  "label": "Docs-only bypass",
+  "when": { "docsOnly": "true" }
+}
+```
+
 Recovery lookup order on failure: `failure` → `retry` → `changes_requested`. If none exists or
 the node's `maxRetries` is exhausted, the execution fails.
 
@@ -79,6 +105,10 @@ event. Pending approvals never time out in the MVP.
 Depot → Specification → Build → Automated Tests → Security → Code Review
       → Human Approval → Deploy → Production
 ```
+
+Conditional edge: `Automated Tests → Code Review` when `metadata.docsOnly === 'true'`
+(docs-only bypass, skips Security). The `Docs-only bypass` scenario demonstrates both paths:
+one release carries the flag and one does not.
 
 Recovery tracks:
 

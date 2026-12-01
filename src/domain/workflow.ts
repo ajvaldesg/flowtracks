@@ -34,6 +34,13 @@ export interface WorkflowRoute {
   to: string;
   condition: RouteCondition;
   label?: string;
+  /**
+   * Optional guard: every key must equal the execution metadata value.
+   * Conditional routes are evaluated before unconditional ones (see
+   * `selectSuccessRoute`), so a bypass can sit after the default route in the
+   * array and still win when its guard matches.
+   */
+  when?: Record<string, string>;
 }
 
 export interface WorkflowDefinition {
@@ -140,6 +147,17 @@ export function validateWorkflow(definition: unknown): WorkflowValidationResult 
     if (route.from === route.to && route.condition !== 'retry') {
       errors.push(`Route "${route.id}" loops on itself without the "retry" condition.`);
     }
+    if (route.when !== undefined) {
+      if (typeof route.when !== 'object' || route.when === null || Array.isArray(route.when)) {
+        errors.push(`Route "${route.id}" has an invalid "when" guard (must be an object).`);
+      } else {
+        for (const [key, value] of Object.entries(route.when)) {
+          if (typeof value !== 'string') {
+            errors.push(`Route "${route.id}" has a non-string "when" value for "${key}".`);
+          }
+        }
+      }
+    }
   });
 
   const startNodeId = wf.startNodeId ?? wf.nodes.find((n) => n.type === 'queue')?.id;
@@ -165,7 +183,40 @@ export function routesFrom(workflow: WorkflowDefinition, nodeId: string): Workfl
   return workflow.routes.filter((route) => route.from === nodeId);
 }
 
-/** Primary (non-recovery) successor of a node. */
+/** True when every guard key matches the execution metadata. */
+export function matchesRouteWhen(
+  route: WorkflowRoute,
+  metadata: Record<string, string | undefined>,
+): boolean {
+  if (!route.when) return false;
+  return Object.entries(route.when).every(([key, value]) => metadata[key] === value);
+}
+
+/**
+ * Success/start successor for one execution.
+ *
+ * Precedence (deterministic):
+ * 1. guarded routes (`when`) whose guard matches, in declaration order;
+ * 2. otherwise the first unguarded success/start route, in declaration order.
+ *
+ * This lets a workflow keep a plain happy-path edge and add conditional bypasses
+ * after it without changing the common path.
+ */
+export function selectSuccessRoute(
+  workflow: WorkflowDefinition,
+  nodeId: string,
+  metadata: Record<string, string | undefined> = {},
+): WorkflowRoute | undefined {
+  const candidates = routesFrom(workflow, nodeId).filter(
+    (route) => route.condition === 'success' || route.condition === 'start',
+  );
+  return (
+    candidates.find((route) => route.when && matchesRouteWhen(route, metadata)) ??
+    candidates.find((route) => !route.when)
+  );
+}
+
+/** Primary (unguarded) successor of a node. */
 export function findSuccessRoute(
   workflow: WorkflowDefinition,
   nodeId: string,

@@ -11,6 +11,7 @@ import {
   getNode,
   getStartNodeId,
   routesFrom,
+  selectSuccessRoute,
   validateWorkflow,
   type WorkflowDefinition,
   type WorkflowNode,
@@ -50,6 +51,7 @@ export interface SimulationSnapshot {
 interface SpawnItem {
   at: number;
   titleIndex: number;
+  metadata?: Record<string, string>;
 }
 
 interface AutoApprovalItem {
@@ -292,6 +294,7 @@ export class SimulationEngine {
       this.spawnQueue.push({
         at: 600 + index * this.scenario.spawnIntervalMs,
         titleIndex: index % this.scenario.titles.length,
+        metadata: this.scenario.spawnMetadata?.[index],
       });
     }
   }
@@ -349,7 +352,7 @@ export class SimulationEngine {
   private processDue(due: DueItem): void {
     if (due.kind === 'spawn' && due.spawn) {
       this.spawnQueue = this.spawnQueue.filter((item) => item !== due.spawn);
-      this.createExecution(due.spawn.titleIndex);
+      this.createExecution(due.spawn.titleIndex, due.spawn.metadata);
       return;
     }
     if (due.kind === 'auto-approval' && due.approval) {
@@ -365,7 +368,7 @@ export class SimulationEngine {
 
   // ------------------------------------------------------------------ execution flow
 
-  private createExecution(titleIndex: number): void {
+  private createExecution(titleIndex: number, extraMetadata?: Record<string, string>): void {
     const index = this.sequence;
     this.sequence += 1;
     const startNodeId = getStartNodeId(this.workflow);
@@ -384,6 +387,7 @@ export class SimulationEngine {
         ),
       environment: 'Demo',
       provider: 'mock',
+      ...extraMetadata,
     };
 
     const id = `RUN-${BASE_RUN_NUMBER + index}`;
@@ -486,9 +490,7 @@ export class SimulationEngine {
       metadata: { durationMs: stage.durationMs, attempt: stage.attempts },
     });
 
-    const route = routesFrom(this.workflow, node.id).find(
-      (r) => r.condition === 'success' || r.condition === 'start',
-    );
+    const route = selectSuccessRoute(this.workflow, node.id, execution.metadata);
     if (!route) {
       this.failExecution(execution, `No outgoing route from ${node.label}.`);
       return;
