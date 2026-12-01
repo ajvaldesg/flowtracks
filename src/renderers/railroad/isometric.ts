@@ -475,12 +475,14 @@ export function placeStationPlates(
       { x: station.world.x - station.halfWidth * 0.7, y: station.world.y + station.halfDepth, z: 0 },
       viewport,
     );
+    // Right edge of the plate sits 8 u left of the building silhouette.
+    const leftEdge = Math.min(...station.footprint.map((point) => point.x)) - 14;
     const offsets = [
-      { dx: -spec.width - 8, dy: 4 },
-      { dx: -spec.width * 0.6, dy: 16 },
-      { dx: 8, dy: 10 },
-      { dx: -spec.width / 2, dy: 24 },
-      { dx: -spec.width - 8, dy: -14 },
+      { dx: -spec.width, dy: anchor.y - 9 },
+      { dx: -spec.width, dy: anchor.y + 5 },
+      { dx: -spec.width * 0.5, dy: anchor.y + 18 },
+      { dx: 8 - spec.width, dy: anchor.y + 8 },
+      { dx: -spec.width / 2, dy: anchor.y + 26 },
     ];
     const fits = (x: number, y: number): boolean => {
       if (x < 5 || y < 5) return false;
@@ -489,6 +491,8 @@ export function placeStationPlates(
       const rect = { x, y, width: spec.width, height: spec.height };
       if (placed.some((other) => boxesOverlap(rect, other, 3))) return false;
       for (const other of stations) {
+        // Its own building anchors the plate; only foreign plots block it.
+        if (other.nodeId === station.nodeId) continue;
         if (boxesOverlap(rect, other.yard.polygonBox)) return false;
         if (rectOverlapsPolygon(rect, other.footprint)) return false;
       }
@@ -496,8 +500,8 @@ export function placeStationPlates(
     };
     const candidate =
       offsets
-        .map((offset) => ({ x: anchor.x + offset.dx, y: anchor.y + offset.dy }))
-        .find((point) => fits(point.x, point.y)) ?? { x: anchor.x - spec.width / 2, y: anchor.y + 24 };
+        .map((offset) => ({ x: leftEdge + offset.dx, y: offset.dy }))
+        .find((point) => fits(point.x, point.y)) ?? { x: leftEdge - spec.width / 2, y: anchor.y + 24 };
     const plate: IsoPlate = {
       ...candidate,
       width: spec.width,

@@ -31,13 +31,16 @@ function MapLegendComponent({ productFloors = 0 }: { productFloors?: number }) {
         </span>
       ))}
       <span
-        className="flex items-center gap-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-200"
+        className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-200"
         aria-label={`Product tower, ${productFloors} floors`}
       >
         <span aria-hidden="true" className="text-emerald-300">
           ▲
         </span>
-        Product tower · {productFloors} {productFloors === 1 ? 'floor' : 'floors'}
+        <span className="sm:hidden">Tower · {productFloors} floors</span>
+        <span className="hidden sm:inline">
+          Product tower · {productFloors} {productFloors === 1 ? 'floor' : 'floors'}
+        </span>
       </span>
       {selectedStageId && (
         <button

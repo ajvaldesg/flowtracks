@@ -1098,10 +1098,14 @@ function renderProductTower(
           ? 'SITE CLEARED'
           : `PRODUCT · ${clamped} ${clamped === 1 ? 'RELEASE' : 'RELEASES'}`;
         const plate = geometry.plate;
+        // Snug plate: the collision pass reserves the widest variant, the drawn
+        // rect hugs the actual text and stays right-aligned against the building.
+        const width = Math.min(plate.width, Math.round(text.length * 6.6 + 18));
+        const x = plate.x + plate.width - width;
         return (
           <g>
             <line
-              x1={plate.x + plate.width}
+              x1={x + width}
               y1={plate.y + plate.height / 2}
               x2={plate.anchor.x}
               y2={plate.anchor.y + 2}
@@ -1110,9 +1114,9 @@ function renderProductTower(
               strokeWidth={0.9}
             />
             <rect
-              x={plate.x}
+              x={x}
               y={plate.y}
-              width={plate.width}
+              width={width}
               height={plate.height}
               rx={3}
               fill="#050c17"
@@ -1121,7 +1125,7 @@ function renderProductTower(
               strokeWidth={0.9}
             />
             <text
-              x={plate.x + plate.width / 2}
+              x={x + width / 2}
               y={plate.y + 14.5}
               textAnchor="middle"
               fontSize={11}

@@ -108,8 +108,8 @@ export default function App() {
               viewScale={mapZoom}
               reducedMotion={reducedMotion}
             />
-            <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded border border-slate-700/70 bg-[#050b16]/90 px-2 py-1 text-[10px] font-medium text-slate-300 sm:hidden">
-              Toca un distrito para identificarlo
+            <div className="pointer-events-none absolute bottom-11 left-2 z-10 max-w-[52%] rounded border border-slate-700/80 bg-[#050b16]/95 px-2 py-1 text-[9.5px] font-medium leading-tight text-slate-200 shadow-sm backdrop-blur sm:hidden">
+              Toca un distrito
             </div>
             <StationInspector />
             <MapZoomControls />

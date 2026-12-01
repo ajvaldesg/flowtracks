@@ -112,9 +112,10 @@ only sign is the plate anchored to the foundation (`SITE CLEARED` at zero releas
 `PRODUCT · N RELEASES` otherwise) — no floating card, no duplicate text.
 
 On narrow screens (≤640 px) the floating signs are hidden because the whole city is fitted at
-100% and the text would be unreadable. A `Toca un distrito para identificarlo` hint appears on the
-map and tapping a district opens the station inspector; QA asserts every interactive building
-box stays inside the map frame.
+100% and the text would be unreadable. A compact `Toca un distrito` hint sits above the legend
+(bottom-left, clear of the zoom control) and tapping a district opens the station inspector; QA
+asserts every interactive building box stays inside the map frame. The HUD chip shortens to
+`Tower · N floors` at that width.
 
 All of it is still inside the `<g role="button" tabIndex={0} aria-label=…>`, so keyboard
 activation, focus rings, `aria-pressed` and the accessible name are unchanged.
@@ -138,10 +139,11 @@ activation, focus rings, `aria-pressed` and the accessible name are unchanged.
 - The tower crane is only drawn while a release is genuinely in `deploy`/`production`; the
   scaffolding stays as a quiet construction hint until the tower reaches its cap. There is no
   perpetual animation.
-- One plate only, `SITE CLEARED` (0 releases) or `PRODUCT · N RELEASES`, set in 11 u text and
-  placed by the collision pass around the foundation (never truncated, never over a sign, plot or
-  yard), with a short leader to the base. The map HUD shows `Product tower · N floors` next to
-  the legend.
+- One plate only, `SITE CLEARED` (0 releases) or `PRODUCT · N RELEASES`, set in 11 u text. The
+  collision pass reserves the widest variant and anchors the plate's right edge 6–8 u from the
+  foundation silhouette (short leader to the base); the drawn rect hugs the actual text, so it is
+  never truncated and never floats. The map HUD shows `Product tower · N floors` next to the
+  legend.
 - The scene reserves the tower's vertical space so growth never rescales the map.
 
 ### Elevated tracks and freight trains
