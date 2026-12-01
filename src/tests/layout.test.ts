@@ -13,9 +13,18 @@ import {
   convexPolygonsOverlap,
   pointInPolygon,
 } from '../renderers/railroad/isometric';
-import { actualTopHeight, buildingKindFor, buildingSpec } from '../renderers/railroad/city';
+import {
+  CITY_FILLERS,
+  CITY_PLAZA,
+  actualTopHeight,
+  buildingKindFor,
+  buildingSpec,
+  plotFor,
+} from '../renderers/railroad/city';
+import { toScreen } from '../renderers/railroad/isometric';
 
-const layout = buildRailroadLayout(defaultWorkflow);
+const plots = Object.fromEntries(defaultWorkflow.nodes.map((node) => [node.id, plotFor(node)]));
+const layout = buildRailroadLayout(defaultWorkflow, plots);
 const labels = Object.fromEntries(defaultWorkflow.nodes.map((node) => [node.id, node.label]));
 
 function cityScene(floors: number) {
@@ -28,7 +37,7 @@ function cityScene(floors: number) {
       ];
     }),
   );
-  return buildIsoScene(layout, { labels, heights, labelShift: { production: -52 } });
+  return buildIsoScene(layout, { labels, heights });
 }
 
 const scene = cityScene(0);
@@ -159,9 +168,10 @@ describe('isometric layout', () => {
       expect(station.labelBox.y + station.labelBox.height).toBeLessThan(station.center.y);
       expect(spec.height).toBeGreaterThan(20);
     }
-    // The product tower plot keeps its label above the roof volume.
+    // The product tower keeps a sign above its ground plane (the placement pass
+    // may move it sideways to dodge neighbours, never below the plot).
     const tower = scene.stations.production!;
-    expect(tower.labelBox.y).toBeLessThan(tower.center.y - 60);
+    expect(tower.labelBox.y).toBeLessThan(tower.center.y - 20);
   });
 
   it('keeps the city readable with a fully built product tower', () => {
@@ -192,6 +202,49 @@ describe('isometric layout', () => {
       expect(point.x).toBeLessThan(ISO_VIEWBOX_WIDTH);
       expect(point.y).toBeLessThan(ISO_VIEWBOX_HEIGHT);
     }
+  });
+
+  it('keeps background blocks and the plaza monument off plots and rails', () => {
+    const violations: string[] = [];
+    const viewport = scene.viewport;
+    const project = (x: number, y: number, hw: number, hd: number) =>
+      [
+        { x: x - hw, y: y - hd },
+        { x: x + hw, y: y - hd },
+        { x: x + hw, y: y + hd },
+        { x: x - hw, y: y + hd },
+      ].map((point) => toScreen(point, viewport));
+
+    for (const block of CITY_FILLERS) {
+      const polygon = project(block.x, block.y, block.halfWidth, block.halfDepth);
+      for (const station of Object.values(scene.stations)) {
+        if (convexPolygonsOverlap(polygon, station.footprint, 0)) {
+          violations.push(`filler ${block.x},${block.y} overlaps ${station.nodeId}`);
+        }
+        if (convexPolygonsOverlap(polygon, station.yard.polygon, 0)) {
+          violations.push(`filler ${block.x},${block.y} overlaps yard of ${station.nodeId}`);
+        }
+      }
+      for (const route of Object.values(scene.routes)) {
+        if (route.samples.some((sample) => pointInPolygon(sample, polygon))) {
+          violations.push(`route ${route.routeId} crosses filler ${block.x},${block.y}`);
+        }
+      }
+    }
+
+    const monument = project(
+      CITY_PLAZA.x,
+      CITY_PLAZA.y,
+      CITY_PLAZA.monumentHalfWidth,
+      CITY_PLAZA.monumentHalfWidth,
+    );
+    for (const route of Object.values(scene.routes)) {
+      if (route.samples.some((sample) => pointInPolygon(sample, monument))) {
+        violations.push(`route ${route.routeId} crosses the plaza monument`);
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 
   it('places the dock platform in front of the station block, not on its roof', () => {

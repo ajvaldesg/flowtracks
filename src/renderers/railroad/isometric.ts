@@ -54,8 +54,8 @@ export const ISO_YARD_HALF_DEPTH = 15;
 /** Screen-space offset that moves the yard straight "in front" of the station. */
 export const ISO_YARD_OFFSET = 56;
 
-export const ISO_LABEL_FONT_SIZE = 12;
-export const ISO_LABEL_HEIGHT = 28;
+export const ISO_LABEL_FONT_SIZE = 10.5;
+export const ISO_LABEL_HEIGHT = 22;
 export const ISO_LABEL_GAP = 22;
 export const ISO_ANTENNA_HEIGHT = 8;
 
@@ -175,28 +175,41 @@ export function isoRectCorners(
   ];
 }
 
-/** Ground footprint of a station as a projected rhombus. */
+/** Ground footprint of a station as a projected (optionally rotated) rhombus. */
 export function projectedFootprint(
   station: Pick<StationLayout, 'x' | 'y'>,
   viewport: IsoViewport,
   halfWidth = ISO_FOOTPRINT_HALF_WIDTH,
   halfDepth = ISO_FOOTPRINT_HALF_DEPTH,
+  rotation = 0,
 ): IsoPoint[] {
-  return isoRectCorners(station, halfWidth, halfDepth).map((corner) => toScreen(corner, viewport));
+  return isoBox(station, halfWidth, halfDepth, 0, 0, viewport, rotation).base;
+}
+
+export interface IsoFace {
+  /** Top-left, top-right, bottom-right, bottom-left on screen. */
+  quad: IsoPoint[];
+  /** Outward normal in world space. */
+  normal: IsoPoint;
 }
 
 export interface IsoBox {
-  /** Ground corners (z0), ordered top, right, bottom, left in screen space. */
+  /** Ground corners (z0), in world-corner order (top, right, bottom, left). */
   base: IsoPoint[];
   /** Roof corners (z1) in the same order. */
   top: IsoPoint[];
-  /** Screen-right visible face: top-left, top-right, bottom-right, bottom-left. */
-  rightFace: IsoPoint[];
-  /** Screen-left visible face, same corner order. */
+  /** Visible side faces sorted screen-left → screen-right. */
+  faces: IsoFace[];
+  /** Screen-left visible face (alias of faces[0]). */
   leftFace: IsoPoint[];
+  /** Screen-right visible face (alias of faces[1], or faces[0] for degenerate). */
+  rightFace: IsoPoint[];
 }
 
-/** Project one axis-aligned box (a building volume) between two heights. */
+/**
+ * Project a box (building volume) between two heights, optionally rotated in
+ * the ground plane so districts can face the rails instead of a grid.
+ */
 export function isoBox(
   center: { x: number; y: number },
   halfWidth: number,
@@ -204,15 +217,43 @@ export function isoBox(
   z0: number,
   z1: number,
   viewport: IsoViewport,
+  rotation = 0,
 ): IsoBox {
-  const corners = isoRectCorners(center, halfWidth, halfDepth);
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  const corners = isoRectCorners(center, halfWidth, halfDepth).map((corner) => ({
+    x: center.x + (corner.x - center.x) * cos - (corner.y - center.y) * sin,
+    y: center.y + (corner.x - center.x) * sin + (corner.y - center.y) * cos,
+  }));
   const base = corners.map((corner) => toScreen({ ...corner, z: z0 }, viewport));
   const top = corners.map((corner) => toScreen({ ...corner, z: z1 }, viewport));
+
+  const visible: IsoFace[] = [];
+  for (let index = 0; index < 4; index += 1) {
+    const a = corners[index]!;
+    const b = corners[(index + 1) % 4]!;
+    const nx = b.y - a.y;
+    const ny = -(b.x - a.x);
+    // Screen-down component of the outward normal decides visibility.
+    if (nx + ny > 1e-6) {
+      visible.push({
+        quad: [top[index]!, top[(index + 1) % 4]!, base[(index + 1) % 4]!, base[index]!],
+        normal: { x: nx, y: ny },
+      });
+    }
+  }
+  visible.sort(
+    (first, second) =>
+      first.normal.x - first.normal.y - (second.normal.x - second.normal.y),
+  );
+  if (visible.length === 1) visible.push(visible[0]!);
+
   return {
     base,
     top,
-    rightFace: [top[1]!, top[2]!, base[2]!, base[1]!],
-    leftFace: [top[2]!, top[3]!, base[3]!, base[2]!],
+    faces: visible,
+    leftFace: visible[0]!.quad,
+    rightFace: visible[1]!.quad,
   };
 }
 
@@ -336,16 +377,18 @@ function cubicPoint(route: Pick<RouteGeometry, 'p0' | 'p1' | 'p2' | 'p3'>, t: nu
 
 /** Approximate label card width so tests can assert it clears neighbouring blocks. */
 export function stationLabelText(label: string): string {
-  return label.length > 17 ? `${label.slice(0, 16)}…` : label;
+  return label.length > 16 ? `${label.slice(0, 15)}…` : label;
 }
 
 export function stationLabelWidth(label: string): number {
-  const textWidth = stationLabelText(label).length * 7.1;
-  return Math.min(140, Math.max(68, Math.round(textWidth) + 25));
+  const textWidth = stationLabelText(label).length * 6.3;
+  return Math.min(118, Math.max(56, Math.round(textWidth) + 28));
 }
 
 export interface IsoYard {
   polygon: IsoPoint[];
+  /** Axis-aligned bounds of the platform polygon (for label collision checks). */
+  polygonBox: { x: number; y: number; width: number; height: number };
   center: IsoPoint;
   columnGap: number;
   rowGap: number;
@@ -355,6 +398,10 @@ export interface IsoStation {
   nodeId: string;
   world: { x: number; y: number };
   viewport: IsoViewport;
+  /** Plot half extents and rotation (world units / radians). */
+  halfWidth: number;
+  halfDepth: number;
+  rotation: number;
   center: IsoPoint;
   /** Extrusion in screen pixels (already scaled). */
   height: number;
@@ -370,6 +417,70 @@ export interface IsoStation {
   yard: IsoYard;
 }
 
+function boxesOverlap(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+  gap = 2,
+): boolean {
+  return (
+    a.x < b.x + b.width + gap &&
+    a.x + a.width + gap > b.x &&
+    a.y < b.y + b.height + gap &&
+    a.y + a.height + gap > b.y
+  );
+}
+
+function labelQuad(box: { x: number; y: number; width: number; height: number }): IsoPoint[] {
+  return [
+    { x: box.x, y: box.y },
+    { x: box.x + box.width, y: box.y },
+    { x: box.x + box.width, y: box.y + box.height },
+    { x: box.x, y: box.y + box.height },
+  ];
+}
+
+/**
+ * Deterministic label placement pass: keeps every sign inside the frame and
+ * clear of other signs, foreign footprints and dock yards. Candidates are tried
+ * nearest-first so cards stay attached to their building.
+ */
+export function placeStationLabels(stations: IsoStation[], viewport: IsoViewport): void {
+  const placed: { x: number; y: number; width: number; height: number }[] = [];
+  const ordered = [...stations].sort((a, b) => a.center.y - b.center.y);
+
+  for (const station of ordered) {
+    const base = station.labelBox;
+    const offsets = [-52, 0, -34, 34, 52].flatMap((dx) =>
+      [0, -18, -34, 18, 34].map((dy) => ({ dx, dy })),
+    );
+    offsets.sort(
+      (a, b) => Math.abs(a.dx) + Math.abs(a.dy) - (Math.abs(b.dx) + Math.abs(b.dy)),
+    );
+
+    const fits = (x: number, y: number): boolean => {
+      if (x < 5 || y < 5) return false;
+      if (x + base.width > viewport.width - 5) return false;
+      if (y + base.height > viewport.height - 5) return false;
+      const candidate = { x, y, width: base.width, height: base.height };
+      if (placed.some((other) => boxesOverlap(candidate, other))) return false;
+      for (const other of stations) {
+        if (other.nodeId === station.nodeId) continue;
+        if (boxesOverlap(candidate, other.yard.polygonBox)) return false;
+        if (convexPolygonsOverlap(labelQuad(candidate), other.footprint, 0)) return false;
+      }
+      return true;
+    };
+
+    const chosen =
+      offsets
+        .map((offset) => ({ x: base.x + offset.dx, y: base.y + offset.dy }))
+        .find((candidate) => fits(candidate.x, candidate.y)) ?? { x: base.x, y: base.y };
+
+    station.labelBox = { ...station.labelBox, x: chosen.x, y: chosen.y };
+    placed.push(station.labelBox);
+  }
+}
+
 export interface IsoScene {
   viewport: IsoViewport;
   stations: Record<string, IsoStation>;
@@ -381,8 +492,6 @@ export interface IsoSceneOptions extends IsoViewportOptions {
   labels?: Record<string, string>;
   /** World-space height reserved per node (building + crane + label clearance). */
   heights?: Record<string, number>;
-  /** Screen-space label shifts (landmarks use this to clear neighbouring blocks). */
-  labelShift?: Record<string, number>;
 }
 
 function lift(point: IsoPoint, height: number): IsoPoint {
@@ -394,9 +503,14 @@ function buildStation(
   label: string,
   viewport: IsoViewport,
   labelHeight: number,
-  labelShiftX: number,
 ): IsoStation {
-  const footprint = projectedFootprint(station, viewport);
+  const footprint = projectedFootprint(
+    station,
+    viewport,
+    station.halfWidth,
+    station.halfDepth,
+    station.rotation,
+  );
   const height = ISO_BLOCK_HEIGHT * viewport.scale;
 
   const topFace = footprint.map((corner) => lift(corner, height));
@@ -412,8 +526,8 @@ function buildStation(
   // Highest silhouette point of the plot including its building volume.
   const roofTop = toScreen(
     {
-      x: station.x - ISO_FOOTPRINT_HALF_WIDTH,
-      y: station.y - ISO_FOOTPRINT_HALF_DEPTH,
+      x: station.x - station.halfWidth,
+      y: station.y - station.halfDepth,
       z: labelHeight,
     },
     viewport,
@@ -425,12 +539,27 @@ function buildStation(
   };
   const labelBottom = antenna.to.y - 3;
 
-  const yardCenterWorld = { x: station.x + ISO_YARD_OFFSET, y: station.y + ISO_YARD_OFFSET };
+  // Yard sits straight in front of the plot (local +y), rotated with it.
+  const footprintBottom = Math.max(...footprint.map((point) => point.y));
+  const yardCenter = { x: center.x, y: footprintBottom + 14 };
+  const yardHalfWidth =
+    (ISO_YARD_HALF_WIDTH + ISO_YARD_HALF_DEPTH) * ISO_COS30 * viewport.scale * 0.95;
+  const yardHalfHeight =
+    (ISO_YARD_HALF_WIDTH + ISO_YARD_HALF_DEPTH) * ISO_SIN30 * viewport.scale * 0.95;
   const yard = {
-    polygon: isoRectCorners(yardCenterWorld, ISO_YARD_HALF_WIDTH, ISO_YARD_HALF_DEPTH).map(
-      (corner) => toScreen(corner, viewport),
-    ),
-    center: toScreen(yardCenterWorld, viewport),
+    polygon: [
+      { x: yardCenter.x, y: yardCenter.y - yardHalfHeight },
+      { x: yardCenter.x + yardHalfWidth, y: yardCenter.y },
+      { x: yardCenter.x, y: yardCenter.y + yardHalfHeight },
+      { x: yardCenter.x - yardHalfWidth, y: yardCenter.y },
+    ],
+    polygonBox: {
+      x: yardCenter.x - yardHalfWidth,
+      y: yardCenter.y - yardHalfHeight,
+      width: yardHalfWidth * 2,
+      height: yardHalfHeight * 2,
+    },
+    center: yardCenter,
     columnGap: Math.max(30, 34 * viewport.scale),
     rowGap: Math.max(10, 12 * viewport.scale),
   };
@@ -439,17 +568,20 @@ function buildStation(
     nodeId: station.nodeId,
     world: { x: station.x, y: station.y },
     viewport,
+    halfWidth: station.halfWidth,
+    halfDepth: station.halfDepth,
+    rotation: station.rotation,
     center,
     height,
     footprint,
     topFace,
     leftFace: [bottom, left, leftT, bottomT],
     rightFace: [right, bottom, bottomT, rightT],
-    baseRx: (ISO_FOOTPRINT_HALF_WIDTH + ISO_FOOTPRINT_HALF_DEPTH) * ISO_COS30 * viewport.scale,
-    baseRy: (ISO_FOOTPRINT_HALF_WIDTH + ISO_FOOTPRINT_HALF_DEPTH) * ISO_SIN30 * viewport.scale,
+    baseRx: (Math.max(...footprint.map((point) => point.x)) - Math.min(...footprint.map((point) => point.x))) / 2,
+    baseRy: (Math.max(...footprint.map((point) => point.y)) - Math.min(...footprint.map((point) => point.y))) / 2,
     topCenter,
     labelBox: {
-      x: center.x - width / 2 + labelShiftX,
+      x: center.x - width / 2,
       y: labelBottom - ISO_LABEL_HEIGHT,
       width,
       height: ISO_LABEL_HEIGHT,
@@ -503,7 +635,6 @@ export function buildIsoScene(layout: RailroadLayout, options: IsoSceneOptions =
       options.labels?.[station.nodeId] ?? station.nodeId,
       viewport,
       options.heights?.[station.nodeId] ?? ISO_BLOCK_HEIGHT,
-      options.labelShift?.[station.nodeId] ?? 0,
     );
   }
 
@@ -511,6 +642,8 @@ export function buildIsoScene(layout: RailroadLayout, options: IsoSceneOptions =
   for (const route of Object.values(layout.routes)) {
     routes[route.routeId] = projectRoute(route, viewport);
   }
+
+  placeStationLabels(Object.values(stations), viewport);
 
   return { viewport, stations, routes, bounds };
 }

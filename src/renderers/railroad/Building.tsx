@@ -835,50 +835,42 @@ function BuildingComponent({
 }
 
 function GroundPlate({ geometry, accent }: { geometry: IsoStation; accent: string }) {
-  const hw = 45;
-  const hd = 25;
-  const south = screenPoint(geometry, 0, hd + 7, 0);
-  const street: IsoPoint[] = [
-    screenPoint(geometry, -hw - 7, hd + 2, 0),
-    screenPoint(geometry, hw + 7, hd + 2, 0),
-    screenPoint(geometry, hw + 7, hd + 13, 0),
-    screenPoint(geometry, -hw - 7, hd + 13, 0),
-  ];
+  const hw = geometry.halfWidth;
+  const hd = geometry.halfDepth;
+  const walk = plotBox(geometry, 0, 0, hw + 3, hd + 3, 0, 0.45);
+  const street = plotBox(geometry, 0, hd + 13, hw + 10, 5, 0, 0.35);
+  const south = screenPoint(geometry, 0, hd + 6, 0);
+
   return (
     <g>
       <ellipse
         cx={geometry.center.x + 4}
         cy={geometry.center.y + 6}
-        rx={geometry.baseRx * 0.94}
-        ry={geometry.baseRy * 0.78}
+        rx={geometry.baseRx * 0.96}
+        ry={geometry.baseRy * 0.8}
         fill="#000000"
         opacity={0.32}
       />
       <polygon
-        points={poly(street)}
+        points={poly(street.top)}
         fill="#0a1320"
         stroke="#16233a"
         strokeWidth={0.6}
         opacity={0.9}
       />
       <polygon
-        points={poly([
-          screenPoint(geometry, -hw, -hd, 0.4),
-          screenPoint(geometry, hw, -hd, 0.4),
-          screenPoint(geometry, hw, hd, 0.4),
-          screenPoint(geometry, -hw, hd, 0.4),
-        ])}
+        points={poly(walk.top)}
         fill={mixHex('#101b2c', accent, 0.08)}
         stroke={mixHex('#1c2a42', accent, 0.22)}
         strokeWidth={0.8}
       />
-      <Tree at={screenPoint(geometry, hw - 2, -hd + 3, 0)} />
-      <Tree at={screenPoint(geometry, -hw + 5, -hd + 6, 0)} scale={0.85} />
-      <Lamp at={screenPoint(geometry, hw - 6, hd + 4, 0)} />
+      <Tree at={screenPoint(geometry, hw - 4, -hd + 4, 0)} />
+      <Tree at={screenPoint(geometry, -hw + 6, -hd + 6, 0)} scale={0.85} />
+      <Lamp at={screenPoint(geometry, hw - 5, hd + 5, 0)} />
       <line
-        x1={south.x - 10}
+        x1={south.x - 9}
         y1={south.y}
-        x2={south.x + 10}
+        x2={south.x + 9}
         y2={south.y}
         stroke="#1b2940"
         strokeWidth={1}
@@ -902,9 +894,13 @@ function renderProductTower(
   const clamped = Math.min(PRODUCT_TOWER_MAX_FLOORS, Math.max(0, floors));
   const foundation = plotBox(geometry, 0, 0, 21, 16, 0, PRODUCT_BASE_HEIGHT);
   const builtTop = PRODUCT_BASE_HEIGHT + clamped * PRODUCT_FLOOR_HEIGHT;
-  const mastTop = builtTop + 20;
-  const craneMast = plotBox(geometry, -26, 10, 2.4, 2.4, 0, mastTop);
+  const constructing = activeSite || clamped < PRODUCT_TOWER_MAX_FLOORS;
+  const mastTop = builtTop + (constructing ? 22 : 0);
   const scaffoldColor = activeSite ? theme.warning : '#54657e';
+  const floorSize = (index: number) => {
+    const step = Math.floor(index / 4);
+    return { halfWidth: 14 - step * 1.7, halfDepth: 10.5 - step * 1.2 };
+  };
 
   return (
     <>
@@ -914,23 +910,23 @@ function renderProductTower(
         left="#1d2735"
         right="#161f2b"
         edge="#0b1421"
-        faces={
-          <rect
-            x={foundation.rightFace[3]!.x + 4}
-            y={foundation.rightFace[3]!.y - 9}
-            width={16}
-            height={4}
-            rx={1}
-            fill="#050c17"
-            opacity={0.7}
-          />
-        }
       />
+
       {Array.from({ length: clamped }, (_, index) => {
         const z0 = PRODUCT_BASE_HEIGHT + index * PRODUCT_FLOOR_HEIGHT;
-        const box = plotBox(geometry, 0, 0, 13, 10, z0, z0 + PRODUCT_FLOOR_HEIGHT - 0.6);
+        const { halfWidth, halfDepth } = floorSize(index);
+        const box = plotBox(geometry, 0, 0, halfWidth, halfDepth, z0, z0 + PRODUCT_FLOOR_HEIGHT - 1.4);
+        const slab = plotBox(
+          geometry,
+          0,
+          0,
+          halfWidth + 0.8,
+          halfDepth + 0.8,
+          z0 + PRODUCT_FLOOR_HEIGHT - 1.9,
+          z0 + PRODUCT_FLOOR_HEIGHT - 0.7,
+        );
         const isNewest = index === clamped - 1 && !reducedMotion;
-        const floorTop = mixHex('#243349', '#ffffff', isNewest ? 0.12 : 0.05);
+        const floorTop = mixHex('#243349', '#ffffff', isNewest ? 0.14 : 0.06);
         return (
           <g key={index} className={isNewest ? 'ft-floor-rise' : undefined}>
             <Volume
@@ -941,95 +937,132 @@ function renderProductTower(
               edge="#0a1220"
               strokeWidth={0.55}
               faces={
-                <Windows
-                  face={box.rightFace}
-                  rows={1}
-                  columns={3}
-                  ratio={0.75}
-                  seed={`floor-${index}`}
-                  litColor={mixHex(statusColor, '#ffffff', 0.25)}
-                  glassColor="#0a1626"
-                  inset={0.2}
-                  bottomInset={0.18}
-                />
-              }
-              roof={
-                index === clamped - 1 ? (
-                  <polyline
-                    points={[box.top[0]!, box.top[1]!, box.top[2]!, box.top[3]!, box.top[0]!]
-                      .map((point) => `${point.x},${point.y}`)
-                      .join(' ')}
-                    fill="none"
-                    stroke={activeSite ? theme.warning : '#4f6480'}
-                    strokeWidth={0.9}
-                    strokeDasharray="2 2"
-                    opacity={0.7}
+                <>
+                  <Windows
+                    face={box.rightFace}
+                    rows={1}
+                    columns={3}
+                    ratio={0.8}
+                    seed={`floor-${index}`}
+                    litColor={mixHex(statusColor, '#ffffff', 0.28)}
+                    glassColor="#08111d"
+                    inset={0.18}
+                    bottomInset={0.2}
                   />
-                ) : undefined
+                  <Windows
+                    face={box.leftFace}
+                    rows={1}
+                    columns={2}
+                    ratio={0.55}
+                    seed={`floor-l-${index}`}
+                    litColor={mixHex(statusColor, '#ffffff', 0.2)}
+                    glassColor="#08111d"
+                    inset={0.2}
+                    bottomInset={0.2}
+                  />
+                </>
               }
+            />
+            {/* cornice band: makes the floor count legible */}
+            <Volume
+              box={slab}
+              top="#2b3a50"
+              left="#0e1725"
+              right="#0a121d"
+              edge="#060d18"
+              strokeWidth={0.4}
             />
           </g>
         );
       })}
-      {/* scaffolding on the exposed face */}
-      <g stroke={scaffoldColor} strokeWidth={0.8} opacity={activeSite ? 0.75 : 0.45}>
-        {[0, 1, 2].map((row) => {
-          const z = PRODUCT_BASE_HEIGHT + row * PRODUCT_FLOOR_HEIGHT * 2;
-          if (z > builtTop) return null;
-          const left = screenPoint(geometry, 13, 10, z);
-          const right = screenPoint(geometry, 13, -10, z);
-          return <line key={`h-${row}`} x1={left.x} y1={left.y} x2={right.x} y2={right.y} />;
-        })}
-        {[-10, 0, 10].map((dy) => {
-          const bottom = screenPoint(geometry, 13, dy, PRODUCT_BASE_HEIGHT);
-          const top = screenPoint(geometry, 13, dy, builtTop + 3);
-          return <line key={`v-${dy}`} x1={bottom.x} y1={bottom.y} x2={top.x} y2={top.y} />;
-        })}
-      </g>
-      <Volume
-        box={craneMast}
-        top="#3f4d62"
-        left="#2b3748"
-        right="#222c3a"
-        edge="#101a28"
-        roof={
-          <g aria-hidden="true">
+
+      {clamped > 0 && (
+        <Volume
+          box={plotBox(geometry, 0, 0, floorSize(clamped - 1).halfWidth + 1.2, floorSize(clamped - 1).halfDepth + 1.2, builtTop, builtTop + 1.8)}
+          top={mixHex('#4a5c74', statusColor, 0.25)}
+          left="#1b2634"
+          right="#141d29"
+          edge="#080f1a"
+          strokeWidth={0.5}
+          roof={
             <line
-              x1={craneMast.top[0]!.x + 4}
-              y1={craneMast.top[0]!.y + 4}
-              x2={craneMast.top[0]!.x + 34}
-              y2={craneMast.top[0]!.y - 10}
-              stroke="#7b8da6"
-              strokeWidth={1.6}
+              x1={screenPoint(geometry, -6, -4, builtTop + 1.8).x}
+              y1={screenPoint(geometry, -6, -4, builtTop + 1.8).y}
+              x2={screenPoint(geometry, -6, -4, builtTop + 8).x}
+              y2={screenPoint(geometry, -6, -4, builtTop + 8).y}
+              stroke="#8094ae"
+              strokeWidth={0.9}
             />
-            <line
-              x1={craneMast.top[0]!.x + 4}
-              y1={craneMast.top[0]!.y + 4}
-              x2={craneMast.top[0]!.x - 12}
-              y2={craneMast.top[0]!.y + 10}
-              stroke="#5b6c84"
-              strokeWidth={1.4}
-            />
-            <line
-              x1={craneMast.top[0]!.x + 30}
-              y1={craneMast.top[0]!.y - 8}
-              x2={craneMast.top[0]!.x + 30}
-              y2={craneMast.top[0]!.y + (activeSite ? 16 : 8)}
-              stroke={activeSite ? theme.warning : '#5b6c84'}
-              strokeWidth={1}
-              strokeDasharray="2 2"
-            />
-            <rect
-              x={craneMast.top[0]!.x + 27}
-              y={craneMast.top[0]!.y + (activeSite ? 16 : 8)}
-              width={6}
-              height={3}
-              rx={0.8}
-              fill={activeSite ? theme.warning : '#6b7d96'}
-            />
+          }
+        />
+      )}
+
+      {constructing && (
+        <>
+          {/* scaffolding on the exposed face */}
+          <g stroke={scaffoldColor} strokeWidth={0.8} opacity={activeSite ? 0.8 : 0.4}>
+            {[0, 1, 2, 3].map((row) => {
+              const z = PRODUCT_BASE_HEIGHT + row * PRODUCT_FLOOR_HEIGHT * 1.5;
+              if (z > builtTop + 2) return null;
+              const left = screenPoint(geometry, 14.5, 11, z);
+              const right = screenPoint(geometry, 14.5, -11, z);
+              return <line key={`h-${row}`} x1={left.x} y1={left.y} x2={right.x} y2={right.y} />;
+            })}
+            {[-11, 0, 11].map((dy) => {
+              const bottom = screenPoint(geometry, 14.5, dy, PRODUCT_BASE_HEIGHT);
+              const top = screenPoint(geometry, 14.5, dy, builtTop + 4);
+              return <line key={`v-${dy}`} x1={bottom.x} y1={bottom.y} x2={top.x} y2={top.y} />;
+            })}
           </g>
-        }
-      />
+          <Volume
+            box={plotBox(geometry, -27, 10, 2.4, 2.4, 0, mastTop)}
+            top="#3f4d62"
+            left="#2b3748"
+            right="#222c3a"
+            edge="#101a28"
+            roof={
+              <g aria-hidden="true">
+                <line
+                  x1={screenPoint(geometry, -27, 10, mastTop).x}
+                  y1={screenPoint(geometry, -27, 10, mastTop).y}
+                  x2={screenPoint(geometry, -27, 10, mastTop).x + 34}
+                  y2={screenPoint(geometry, -27, 10, mastTop).y - 10}
+                  stroke="#7b8da6"
+                  strokeWidth={1.6}
+                />
+                <line
+                  x1={screenPoint(geometry, -27, 10, mastTop).x}
+                  y1={screenPoint(geometry, -27, 10, mastTop).y}
+                  x2={screenPoint(geometry, -27, 10, mastTop).x - 12}
+                  y2={screenPoint(geometry, -27, 10, mastTop).y + 10}
+                  stroke="#5b6c84"
+                  strokeWidth={1.4}
+                />
+                <line
+                  x1={screenPoint(geometry, -27, 10, mastTop).x + 30}
+                  y1={screenPoint(geometry, -27, 10, mastTop).y - 8}
+                  x2={screenPoint(geometry, -27, 10, mastTop).x + 30}
+                  y2={
+                    screenPoint(geometry, -27, 10, mastTop).y + (activeSite ? 18 : 6)
+                  }
+                  stroke={activeSite ? theme.warning : '#5b6c84'}
+                  strokeWidth={1}
+                  strokeDasharray="2 2"
+                />
+                <rect
+                  x={screenPoint(geometry, -27, 10, mastTop).x + 27}
+                  y={screenPoint(geometry, -27, 10, mastTop).y + (activeSite ? 18 : 6)}
+                  width={6}
+                  height={3}
+                  rx={0.8}
+                  fill={activeSite ? theme.warning : '#6b7d96'}
+                />
+              </g>
+            }
+          />
+        </>
+      )}
+
       {clamped === 0 && (
         <g>
           <polygon
@@ -1047,9 +1080,9 @@ function renderProductTower(
           />
           <text
             x={geometry.center.x}
-            y={geometry.center.y - 14}
+            y={geometry.center.y - 16}
             textAnchor="middle"
-            fontSize={7}
+            fontSize={6.6}
             fill={theme.textMuted}
             style={{ letterSpacing: '0.12em' }}
           >
@@ -1057,26 +1090,29 @@ function renderProductTower(
           </text>
         </g>
       )}
+
+      {/* plate anchored to the foundation base, not floating */}
       <g>
-        <rect
-          x={foundation.rightFace[2]!.x - 30}
-          y={foundation.rightFace[2]!.y + 3}
-          width={54}
-          height={10}
-          rx={2}
+        <polygon
+          points={poly([
+            { x: foundation.rightFace[2]!.x - 30, y: foundation.rightFace[2]!.y + 2 },
+            { x: foundation.rightFace[2]!.x + 26, y: foundation.rightFace[2]!.y + 2 },
+            { x: foundation.rightFace[2]!.x + 26, y: foundation.rightFace[2]!.y + 12 },
+            { x: foundation.rightFace[2]!.x - 30, y: foundation.rightFace[2]!.y + 12 },
+          ])}
           fill="#050c17"
-          opacity={0.85}
-          stroke={mixHex(theme.border, statusColor, 0.4)}
+          opacity={0.92}
+          stroke={mixHex(theme.border, statusColor, 0.45)}
           strokeWidth={0.6}
         />
         <text
-          x={foundation.rightFace[2]!.x - 3}
-          y={foundation.rightFace[2]!.y + 10}
+          x={foundation.rightFace[2]!.x - 2}
+          y={foundation.rightFace[2]!.y + 9}
           textAnchor="middle"
-          fontSize={6.4}
+          fontSize={6.2}
           fontWeight={700}
-          fill={mixHex(statusColor, '#ffffff', 0.25)}
-          style={{ letterSpacing: '0.14em' }}
+          fill={mixHex(statusColor, '#ffffff', 0.3)}
+          style={{ letterSpacing: '0.12em' }}
         >
           PRODUCT · {clamped} {clamped === 1 ? 'RELEASE' : 'RELEASES'}
         </text>

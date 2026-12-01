@@ -6,3 +6,8 @@ coverage
 *.local
 *.log
 .vite
+
+# Agent onboarding files (not part of the product)
+IDENTITY.md
+SOUL.md
+USER.md

@@ -8,6 +8,8 @@ export interface TrackProps {
   active: boolean;
   activeColor?: string;
   reducedMotion?: boolean;
+  /** True when the source district has more than one forward route (a real switch). */
+  junction?: boolean;
 }
 
 const RECOVERY_CONDITIONS = ['failure', 'retry', 'rejected', 'changes_requested'];

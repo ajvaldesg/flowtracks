@@ -3,11 +3,11 @@ import { theme } from '../../config/theme';
 import { useUiStore } from '../../stores/uiStore';
 
 const LEGEND = [
-  { label: 'Active', color: theme.accent, glyph: '●' },
-  { label: 'Passed', color: theme.success, glyph: '✓' },
-  { label: 'Waiting', color: theme.warning, glyph: '▲' },
-  { label: 'Failed / return track', color: theme.danger, glyph: '✕' },
-  { label: 'Queued', color: theme.queued, glyph: '◆' },
+  { label: 'Active', color: theme.accent, glyph: '●', compact: true },
+  { label: 'Passed', color: theme.success, glyph: '✓', compact: false },
+  { label: 'Waiting', color: theme.warning, glyph: '▲', compact: true },
+  { label: 'Failed / return track', color: theme.danger, glyph: '✕', compact: false },
+  { label: 'Queued', color: theme.queued, glyph: '◆', compact: false },
 ];
 
 function MapLegendComponent({ productFloors = 0 }: { productFloors?: number }) {
@@ -19,7 +19,9 @@ function MapLegendComponent({ productFloors = 0 }: { productFloors?: number }) {
       {LEGEND.map((item) => (
         <span
           key={item.label}
-          className="flex items-center gap-1.5 text-[10.5px] font-medium text-slate-300"
+          className={`items-center gap-1.5 text-[10.5px] font-medium text-slate-300 ${
+            item.compact ? 'flex' : 'hidden sm:flex'
+          }`}
           aria-label={`${item.label} status`}
         >
           <span style={{ color: item.color }} aria-hidden="true">
@@ -49,7 +51,7 @@ function MapLegendComponent({ productFloors = 0 }: { productFloors?: number }) {
       <span className="pointer-events-none ml-auto hidden text-[9.5px] uppercase tracking-[0.14em] text-slate-600 sm:inline">
         scroll or drag to pan
       </span>
-      <span className="pointer-events-none text-[9.5px] uppercase tracking-[0.14em] text-slate-600">
+      <span className="pointer-events-none hidden text-[9.5px] uppercase tracking-[0.14em] text-slate-600 sm:inline">
         synthetic demo data
       </span>
     </div>

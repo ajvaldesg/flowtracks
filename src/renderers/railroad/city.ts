@@ -51,12 +51,32 @@ const KIND_BY_TYPE: Record<WorkflowNode['type'], BuildingKind> = {
 };
 
 export const PRODUCT_TOWER_MAX_FLOORS = 14;
-export const PRODUCT_FLOOR_HEIGHT = 6.5;
-export const PRODUCT_BASE_HEIGHT = 9;
+export const PRODUCT_FLOOR_HEIGHT = 8;
+export const PRODUCT_BASE_HEIGHT = 10;
 export const PRODUCT_CRANE_HEIGHT = 26;
 
 export function buildingKindFor(node: Pick<WorkflowNode, 'id' | 'type'>): BuildingKind {
   return KIND_BY_NODE[node.id] ?? KIND_BY_TYPE[node.type] ?? 'factory';
+}
+
+/** Plot footprint per architecture: bigger for industry, smaller for offices. */
+const PLOT_SIZES: Record<BuildingKind, { halfWidth: number; halfDepth: number }> = {
+  warehouse: { halfWidth: 46, halfDepth: 26 },
+  studio: { halfWidth: 38, halfDepth: 22 },
+  factory: { halfWidth: 48, halfDepth: 28 },
+  lab: { halfWidth: 36, halfDepth: 22 },
+  vault: { halfWidth: 40, halfDepth: 24 },
+  office: { halfWidth: 34, halfDepth: 20 },
+  civic: { halfWidth: 44, halfDepth: 24 },
+  logistics: { halfWidth: 46, halfDepth: 26 },
+  product: { halfWidth: 34, halfDepth: 22 },
+};
+
+export function plotFor(node: Pick<WorkflowNode, 'id' | 'type'>): {
+  halfWidth: number;
+  halfDepth: number;
+} {
+  return PLOT_SIZES[buildingKindFor(node)];
 }
 
 export function buildingSpec(kind: BuildingKind): BuildingSpec {
@@ -117,6 +137,39 @@ export function productSiteActive(executions: WorkflowExecution[]): boolean {
   );
 }
 
+/**
+ * Non-interactive city context: background blocks and the central plaza.
+ * Hand-placed outside the district ring; tests assert they never sit on a rail.
+ */
+export interface FillerBlock {
+  x: number;
+  y: number;
+  halfWidth: number;
+  halfDepth: number;
+  height: number;
+}
+
+export const CITY_FILLERS: FillerBlock[] = [
+  { x: 54, y: 332, halfWidth: 20, halfDepth: 13, height: 16 },
+  { x: 196, y: 596, halfWidth: 18, halfDepth: 12, height: 12 },
+  { x: 352, y: 596, halfWidth: 22, halfDepth: 14, height: 20 },
+  { x: 646, y: 596, halfWidth: 24, halfDepth: 15, height: 14 },
+  { x: 878, y: 566, halfWidth: 20, halfDepth: 14, height: 18 },
+  { x: 902, y: 210, halfWidth: 22, halfDepth: 15, height: 22 },
+  { x: 760, y: 66, halfWidth: 24, halfDepth: 14, height: 16 },
+  { x: 452, y: 62, halfWidth: 20, halfDepth: 13, height: 20 },
+  { x: 60, y: 96, halfWidth: 18, halfDepth: 12, height: 14 },
+];
+
+export const CITY_PLAZA = {
+  x: 452,
+  y: 332,
+  halfWidth: 30,
+  halfDepth: 20,
+  monumentHalfWidth: 3.2,
+  monumentHeight: 26,
+};
+
 // ---------------------------------------------------------------------------
 // Geometry helpers shared by the building components
 // ---------------------------------------------------------------------------
@@ -129,7 +182,7 @@ export function lerpPoint(a: IsoPoint, b: IsoPoint, t: number): IsoPoint {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
-/** A box on this plot, in world offsets from the plot centre. */
+/** A box on this plot, in local offsets from the plot centre (rotated with it). */
 export function plotBox(
   geometry: IsoStation,
   dx: number,
@@ -139,13 +192,19 @@ export function plotBox(
   z0: number,
   z1: number,
 ): IsoBox {
+  const cos = Math.cos(geometry.rotation);
+  const sin = Math.sin(geometry.rotation);
   return isoBox(
-    { x: geometry.world.x + dx, y: geometry.world.y + dy },
+    {
+      x: geometry.world.x + dx * cos - dy * sin,
+      y: geometry.world.y + dx * sin + dy * cos,
+    },
     halfWidth,
     halfDepth,
     z0,
     z1,
     geometry.viewport,
+    geometry.rotation,
   );
 }
 
@@ -249,5 +308,14 @@ export function boxTone(
 }
 
 export function screenPoint(geometry: IsoStation, dx: number, dy: number, z: number): IsoPoint {
-  return toScreen({ x: geometry.world.x + dx, y: geometry.world.y + dy, z }, geometry.viewport);
+  const cos = Math.cos(geometry.rotation);
+  const sin = Math.sin(geometry.rotation);
+  return toScreen(
+    {
+      x: geometry.world.x + dx * cos - dy * sin,
+      y: geometry.world.y + dx * sin + dy * cos,
+      z,
+    },
+    geometry.viewport,
+  );
 }

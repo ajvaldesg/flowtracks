@@ -94,7 +94,7 @@ export default function App() {
           <section
             aria-label="Railroad workflow map"
             className={`relative overflow-hidden rounded-2xl border border-slate-800/80 bg-[#050b16] lg:h-[calc(100vh-286px)] lg:min-h-[480px] ${
-              mobileTab === 'map' ? 'h-[520px]' : 'hidden lg:block'
+              mobileTab === 'map' ? 'h-[360px]' : 'hidden lg:block'
             }`}
           >
             <RailroadMap

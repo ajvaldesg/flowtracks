@@ -124,6 +124,14 @@ body {
   animation: ft-bottleneck 3.2s ease-in-out infinite;
 }
 
+/* Narrow screens fit the whole city: building signs would be unreadable at
+   that scale, so the map relies on tap → station inspector instead. */
+@media (max-width: 640px) {
+  .ft-station-label {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ft-worker,
   .ft-track-active,

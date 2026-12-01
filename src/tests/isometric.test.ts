@@ -21,7 +21,10 @@ import {
   type IsoPoint,
 } from '../renderers/railroad/isometric';
 
-const layout = buildRailroadLayout(defaultWorkflow);
+import { plotFor } from '../renderers/railroad/city';
+
+const plots = Object.fromEntries(defaultWorkflow.nodes.map((node) => [node.id, plotFor(node)]));
+const layout = buildRailroadLayout(defaultWorkflow, plots);
 const labels = Object.fromEntries(defaultWorkflow.nodes.map((node) => [node.id, node.label]));
 
 describe('isometric projection', () => {

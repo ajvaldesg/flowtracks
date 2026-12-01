@@ -3,7 +3,7 @@ import { theme } from '../../config/theme';
 import type { WorkflowNode } from '../../domain/workflow';
 import { mixHex } from './color';
 import { Building } from './Building';
-import { buildingKindFor, buildingSpec, plotBox, poly, screenPoint } from './city';
+import { plotBox, poly, screenPoint } from './city';
 import {
   ISO_LABEL_HEIGHT,
   ISO_YARD_OFFSET,
@@ -69,8 +69,6 @@ function StationComponent({
   onSelect,
 }: StationProps) {
   const color = STATUS_COLORS[status];
-  const kind = buildingKindFor(node);
-  const spec = buildingSpec(kind);
   const { center, baseRx, baseRy, labelBox, antenna, yard } = geometry;
   const ariaLabel = `${node.label}, ${TYPE_LABEL[node.type]}, status ${status}`;
 
@@ -224,6 +222,7 @@ function StationComponent({
       )}
 
       {/* floating label card — upright text, short leader line */}
+      <g className="ft-station-label">
       <line
         x1={antenna.to.x}
         y1={antenna.to.y}
@@ -239,27 +238,17 @@ function StationComponent({
         y={labelBox.y}
         width={labelBox.width}
         height={ISO_LABEL_HEIGHT}
-        rx={5}
+        rx={4}
         fill="#060d18"
         fillOpacity={0.94}
         stroke={mixHex(theme.border, color, status === 'inactive' ? 0.15 : 0.5)}
-        strokeWidth={0.9}
+        strokeWidth={0.8}
       />
-      <circle cx={labelBox.x + 8} cy={labelBox.y + 11} r={2.6} fill={color} />
+      <circle cx={labelBox.x + 8} cy={labelBox.y + 11} r={2.3} fill={color} />
       <text
-        x={labelBox.x + 15}
+        x={labelBox.x + 14}
         y={labelBox.y + 14.5}
-        fontSize={12}
-        fontWeight={600}
-        fill={theme.textPrimary}
-        style={{ letterSpacing: '0.01em' }}
-      >
-        {stationLabelText(node.label)}
-      </text>
-      <text
-        x={labelBox.x + 15}
-        y={labelBox.y + 26}
-        fontSize={7.4}
+        fontSize={8.4}
         fill={color}
         opacity={0.9}
         aria-hidden="true"
@@ -267,15 +256,16 @@ function StationComponent({
         {TYPE_GLYPH[node.type]}
       </text>
       <text
-        x={labelBox.x + 24}
-        y={labelBox.y + 26}
-        fontSize={7.4}
-        fill={theme.textMuted}
-        style={{ letterSpacing: '0.13em' }}
-        aria-hidden="true"
+        x={labelBox.x + 23}
+        y={labelBox.y + 14.5}
+        fontSize={10.5}
+        fontWeight={600}
+        fill={theme.textPrimary}
+        style={{ letterSpacing: '0.01em' }}
       >
-        {spec.name.toUpperCase()}
+        {stationLabelText(node.label)}
       </text>
+      </g>
 
       {waitingCount > 0 && (
         <g>

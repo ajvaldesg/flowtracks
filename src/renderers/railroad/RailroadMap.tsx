@@ -4,12 +4,16 @@ import type { WorkflowExecution } from '../../domain/execution';
 import { computeStageLoad, findBottleneck } from '../../utils/metrics';
 import type { WorkflowRendererProps } from '../types';
 import {
+  CITY_FILLERS,
+  CITY_PLAZA,
   actualTopHeight,
   buildingKindFor,
   buildingSpec,
+  plotFor,
   productFloors,
   productSiteActive,
 } from './city';
+import { isoBox, toScreen, type IsoViewport } from './isometric';
 import { buildIsoScene } from './isometric';
 import { Station, type StationProps } from './Station';
 import { Track } from './Track';
@@ -109,6 +113,68 @@ const CityBackdrop = memo(function CityBackdrop({
   );
 });
 
+/** Static background blocks and the central plaza (chrome, not domain state). */
+const CityLife = memo(function CityLife({ viewport }: { viewport: IsoViewport }) {
+  const plaza = isoBox(CITY_PLAZA, CITY_PLAZA.halfWidth, CITY_PLAZA.halfDepth, 0, 0.4, viewport);
+  const monument = isoBox(
+    CITY_PLAZA,
+    CITY_PLAZA.monumentHalfWidth,
+    CITY_PLAZA.monumentHalfWidth,
+    0.4,
+    CITY_PLAZA.monumentHeight,
+    viewport,
+  );
+  return (
+    <g aria-hidden="true">
+      {CITY_FILLERS.map((block, index) => {
+        const box = isoBox(block, block.halfWidth, block.halfDepth, 0, block.height, viewport);
+        return (
+          <g key={index}>
+            <polygon points={box.leftFace.map((p) => `${p.x},${p.y}`).join(' ')} fill="#0c1626" stroke="#111d30" strokeWidth={0.6} />
+            <polygon points={box.rightFace.map((p) => `${p.x},${p.y}`).join(' ')} fill="#091321" stroke="#0f1a2b" strokeWidth={0.6} />
+            <polygon points={box.top.map((p) => `${p.x},${p.y}`).join(' ')} fill="#122033" stroke="#16243a" strokeWidth={0.6} />
+            <rect
+              x={box.top[2]!.x - 9}
+              y={box.top[2]!.y - 7}
+              width={4}
+              height={2.6}
+              rx={0.6}
+              fill={theme.warning}
+              opacity={0.14}
+            />
+          </g>
+        );
+      })}
+      <polygon
+        points={plaza.top.map((p) => `${p.x},${p.y}`).join(' ')}
+        fill="#0d1826"
+        stroke="#1a2a3e"
+        strokeWidth={0.7}
+      />
+      <polygon
+        points={plaza.top.map((p) => `${p.x},${p.y}`).join(' ')}
+        fill="none"
+        stroke="#22334a"
+        strokeWidth={0.5}
+        strokeDasharray="3 3"
+        opacity={0.6}
+      />
+      <polygon points={monument.leftFace.map((p) => `${p.x},${p.y}`).join(' ')} fill="#1b2635" stroke="#0b1421" strokeWidth={0.5} />
+      <polygon points={monument.rightFace.map((p) => `${p.x},${p.y}`).join(' ')} fill="#141d29" stroke="#0b1421" strokeWidth={0.5} />
+      <polygon points={monument.top.map((p) => `${p.x},${p.y}`).join(' ')} fill="#2c3b50" />
+      {[-18, 18].map((dx) => {
+        const at = toScreen({ x: CITY_PLAZA.x + dx, y: CITY_PLAZA.y + 12, z: 0 }, viewport);
+        return (
+          <g key={dx}>
+            <line x1={at.x} y1={at.y} x2={at.x} y2={at.y - 5} stroke="#2a3a2c" strokeWidth={0.9} />
+            <circle cx={at.x} cy={at.y - 6.4} r={2.4} fill="#1c3a2a" stroke="#2f5a3d" strokeWidth={0.4} />
+          </g>
+        );
+      })}
+    </g>
+  );
+});
+
 export function RailroadMap({
   workflow,
   executions,
@@ -119,7 +185,14 @@ export function RailroadMap({
   viewScale = 1,
   reducedMotion,
 }: WorkflowRendererProps) {
-  const layout = useMemo(() => buildRailroadLayout(workflow), [workflow]);
+  const layout = useMemo(
+    () =>
+      buildRailroadLayout(
+        workflow,
+        Object.fromEntries(workflow.nodes.map((node) => [node.id, plotFor(node)])),
+      ),
+    [workflow],
+  );
   const floors = useMemo(() => productFloors(executions), [executions]);
   const activeSite = useMemo(() => productSiteActive(executions), [executions]);
 
@@ -138,10 +211,18 @@ export function RailroadMap({
       buildIsoScene(layout, {
         labels: Object.fromEntries(workflow.nodes.map((node) => [node.id, node.label])),
         heights,
-        labelShift: { production: -52 },
       }),
     [layout, workflow.nodes, heights],
   );
+  const forwardRoutes = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const route of workflow.routes) {
+      if (route.condition === 'success' || route.condition === 'start') {
+        counts[route.from] = (counts[route.from] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [workflow.routes]);
   const loads = useMemo(() => computeStageLoad(workflow, executions), [workflow, executions]);
   const bottleneck = useMemo(() => findBottleneck(workflow, executions), [workflow, executions]);
 
@@ -209,7 +290,7 @@ export function RailroadMap({
       <svg
         viewBox={`0 0 ${scene.viewport.width} ${scene.viewport.height}`}
         style={{ width: `${viewScale * 100}%`, height: `${viewScale * 100}%` }}
-        className="min-h-[420px] min-w-[860px]"
+        className="h-full w-full"
         role="img"
         aria-label={`${workflow.name} isometric city map with ${visible.length} visible executions`}
       >
@@ -240,6 +321,8 @@ export function RailroadMap({
           version={workflow.version}
         />
 
+        <CityLife viewport={scene.viewport} />
+
         {Object.values(scene.routes).map((geometry) => {
           const activeExecution = visible.find(
             (execution) => execution.transition?.routeId === geometry.routeId,
@@ -256,6 +339,7 @@ export function RailroadMap({
               active={Boolean(activeExecution)}
               activeColor={activeColor}
               reducedMotion={reducedMotion}
+              junction={(forwardRoutes[geometry.from] ?? 0) > 1}
             />
           );
         })}
