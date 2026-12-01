@@ -185,8 +185,10 @@ describe('product tower', () => {
     for (let index = 1; index < boxes.length; index += 1) {
       // Each floor sits visibly above the previous one (a stack, not one block).
       const rise = boxes[index - 1]!.top - boxes[index]!.top;
-      expect(rise).toBeGreaterThan(3);
-      expect(rise).toBeLessThan(9);
+      // At 1600x1000 the map svg renders ~1.32 CSS px per viewBox unit, so a
+      // 8-unit rise is ~10.5 px on screen: each floor band is legible at 100%.
+      expect(rise).toBeGreaterThanOrEqual(8);
+      expect(rise).toBeLessThan(22);
       // Setbacks: higher floors are narrower.
       expect(boxes[index]!.width).toBeLessThanOrEqual(boxes[index - 1]!.width);
     }

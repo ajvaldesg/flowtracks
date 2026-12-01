@@ -51,8 +51,8 @@ const KIND_BY_TYPE: Record<WorkflowNode['type'], BuildingKind> = {
 };
 
 export const PRODUCT_TOWER_MAX_FLOORS = 14;
-export const PRODUCT_FLOOR_HEIGHT = 8;
-export const PRODUCT_BASE_HEIGHT = 10;
+export const PRODUCT_FLOOR_HEIGHT = 20;
+export const PRODUCT_BASE_HEIGHT = 16;
 export const PRODUCT_CRANE_HEIGHT = 26;
 
 export function buildingKindFor(node: Pick<WorkflowNode, 'id' | 'type'>): BuildingKind {

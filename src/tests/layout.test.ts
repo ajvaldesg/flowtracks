@@ -28,17 +28,22 @@ const plots = Object.fromEntries(defaultWorkflow.nodes.map((node) => [node.id, p
 const layout = buildRailroadLayout(defaultWorkflow, plots);
 const labels = Object.fromEntries(defaultWorkflow.nodes.map((node) => [node.id, node.label]));
 
-function cityScene(floors: number) {
+function cityScene(_floors: number) {
   const heights = Object.fromEntries(
     defaultWorkflow.nodes.map((node) => {
       const kind = buildingKindFor(node);
       return [
         node.id,
-        kind === 'product' ? actualTopHeight(kind, floors) + 8 : buildingSpec(kind).height,
+        kind === 'product' ? actualTopHeight(kind, 14) + 34 : buildingSpec(kind).height,
       ];
     }),
   );
-  return buildIsoScene(layout, { labels, heights });
+  return buildIsoScene(layout, {
+    labels,
+    heights,
+    hideLabels: ['production'],
+    plates: { production: { width: 158, height: 21 } },
+  });
 }
 
 const scene = cityScene(0);
@@ -274,6 +279,66 @@ describe('isometric layout', () => {
     }
 
     expect(violations).toEqual([]);
+  });
+
+  it('makes the product tower the dominant landmark', () => {
+    const kinds = defaultWorkflow.nodes
+      .filter((node) => node.id !== 'production')
+      .map((node) => buildingSpec(buildingKindFor(node)).height);
+    const average = kinds.reduce((sum, height) => sum + height, 0) / kinds.length;
+    const tallest = Math.max(...kinds);
+    const towerAtFive = actualTopHeight('product', 5) + 14; // + roof cap and antenna
+
+    expect(towerAtFive).toBeGreaterThanOrEqual(average * 2.5);
+    expect(towerAtFive).toBeGreaterThanOrEqual(tallest * 2.2);
+    expect(actualTopHeight('product', 14)).toBeGreaterThan(actualTopHeight('product', 5) * 2.5);
+  });
+
+  it('keeps a fully built tower inside the frame', () => {
+    const full = cityScene(14);
+    const station = full.stations.production!;
+    const top = toScreen(
+      {
+        x: station.world.x - station.halfWidth,
+        y: station.world.y - station.halfDepth,
+        z: actualTopHeight('product', 14) + 34,
+      },
+      full.viewport,
+    );
+    expect(top.y).toBeGreaterThan(4);
+    expect(top.x).toBeGreaterThan(4);
+    expect(top.x).toBeLessThan(ISO_VIEWBOX_WIDTH - 4);
+    for (const point of station.footprint) {
+      expect(point.x).toBeGreaterThan(0);
+      expect(point.x).toBeLessThan(ISO_VIEWBOX_WIDTH);
+      expect(point.y).toBeGreaterThan(0);
+      expect(point.y).toBeLessThan(ISO_VIEWBOX_HEIGHT);
+    }
+  });
+
+  it('places the product plate clear of signs, plots and yards', () => {
+    const tall = cityScene(5);
+    const plate = tall.stations.production!.plate;
+    expect(plate).toBeDefined();
+    if (!plate) return;
+    const rect = [
+      { x: plate.x, y: plate.y },
+      { x: plate.x + plate.width, y: plate.y },
+      { x: plate.x + plate.width, y: plate.y + plate.height },
+      { x: plate.x, y: plate.y + plate.height },
+    ];
+    for (const station of Object.values(tall.stations)) {
+      for (const [name, box] of Object.entries({ label: station.labelBox, yard: station.yard.polygonBox })) {
+        if (station.nodeId === 'production' && name === 'label') continue;
+        const overlaps =
+          plate.x < box.x + box.width &&
+          plate.x + plate.width > box.x &&
+          plate.y < box.y + box.height &&
+          plate.y + plate.height > box.y;
+        expect(overlaps).toBe(false);
+      }
+      expect(convexPolygonsOverlap(rect, station.footprint, 0)).toBe(false);
+    }
   });
 
   it('places the dock platform in front of the station block, not on its roof', () => {

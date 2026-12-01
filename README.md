@@ -38,7 +38,14 @@ data, providers are adapters and renderers implement a shared contract.
 
 ### Product tower
 
+The tower is the tallest structure in the city: 20 u per floor, a setback and cornice on every
+floor, lit windows per storey and one anchored plate (`SITE CLEARED` at zero releases,
+`PRODUCT · N RELEASES` otherwise). Five releases read as five bands; the crane only appears while
+a release is in `deploy`/`production`.
+
 ![Product tower at five releases](docs/screenshots/city-product-tower.png)
+
+![Product tower detail at 2x](docs/screenshots/city-tower-detail.png)
 
 ## Local development
 
@@ -264,7 +271,7 @@ accessibility names for buildings and trains.
 | Clicking a train opens accurate details      | ✅ drawer + keyboard activation                  |
 | Pause, resume, speed, reset, replay work     | ✅ header controls + engine tests                |
 | Reduced motion supported                     | ✅ CSS media + renderer prop, tested             |
-| Core domain tests pass                       | ✅ 72 tests (26 existing + 46 city/routing)    |
+| Core domain tests pass                       | ✅ 75 tests (26 existing + 49 city/routing)    |
 | No secrets or private data                   | ✅ synthetic fixtures only                       |
 | README explains future provider integrations | ✅ provider contract + docs                      |
 | Original visual design                       | ✅ original SVG city, tracks, trains and layout  |

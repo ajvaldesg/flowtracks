@@ -6,6 +6,7 @@ import type { WorkflowRendererProps } from '../types';
 import {
   CITY_FILLERS,
   CITY_PLAZA,
+  PRODUCT_TOWER_MAX_FLOORS,
   actualTopHeight,
   buildingKindFor,
   buildingSpec,
@@ -200,11 +201,14 @@ export function RailroadMap({
     const map: Record<string, number> = {};
     for (const node of workflow.nodes) {
       const kind = buildingKindFor(node);
+      // Reserve the full tower up front so growing releases never rescale the map.
       map[node.id] =
-        kind === 'product' ? actualTopHeight(kind, floors) + 8 : buildingSpec(kind).height;
+        kind === 'product'
+          ? actualTopHeight(kind, PRODUCT_TOWER_MAX_FLOORS) + 34
+          : buildingSpec(kind).height;
     }
     return map;
-  }, [workflow.nodes, floors]);
+  }, [workflow.nodes]);
 
   const scene = useMemo(
     () =>
@@ -212,6 +216,7 @@ export function RailroadMap({
         labels: Object.fromEntries(workflow.nodes.map((node) => [node.id, node.label])),
         heights,
         hideLabels: ['production'],
+        plates: { production: { width: 158, height: 21 } },
       }),
     [layout, workflow.nodes, heights],
   );

@@ -63,7 +63,7 @@ const DEFAULT_POSITIONS: Record<string, Point> = {
   security: { x: 806, y: 292 },
   review: { x: 758, y: 452 },
   approval: { x: 588, y: 422 },
-  deploy: { x: 418, y: 502 },
+  deploy: { x: 462, y: 522 },
   production: { x: 228, y: 428 },
 };
 

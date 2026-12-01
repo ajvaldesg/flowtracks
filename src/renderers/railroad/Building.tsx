@@ -900,8 +900,8 @@ function renderProductTower(
   const scaffoldColor = activeSite ? theme.warning : '#54657e';
   // Every floor steps in: a stacked, unmistakable tower silhouette.
   const floorSize = (index: number) => ({
-    halfWidth: 14 - index * 0.55,
-    halfDepth: 10.5 - index * 0.4,
+    halfWidth: 13 - index * 0.42,
+    halfDepth: 10 - index * 0.3,
   });
   const topSize = floorSize(Math.max(0, clamped - 1));
 
@@ -1092,34 +1092,48 @@ function renderProductTower(
         />
       )}
 
-      {/* single anchored plate: the only production sign */}
-      <g>
-        <polygon
-          points={poly([
-            { x: foundation.rightFace[2]!.x - 32, y: foundation.rightFace[2]!.y + 2 },
-            { x: foundation.rightFace[2]!.x + 28, y: foundation.rightFace[2]!.y + 2 },
-            { x: foundation.rightFace[2]!.x + 28, y: foundation.rightFace[2]!.y + 13 },
-            { x: foundation.rightFace[2]!.x - 32, y: foundation.rightFace[2]!.y + 13 },
-          ])}
-          fill="#050c17"
-          opacity={0.94}
-          stroke={mixHex(theme.border, statusColor, 0.5)}
-          strokeWidth={0.6}
-        />
-        <text
-          x={foundation.rightFace[2]!.x - 2}
-          y={foundation.rightFace[2]!.y + 10}
-          textAnchor="middle"
-          fontSize={6.4}
-          fontWeight={700}
-          fill={mixHex(statusColor, '#ffffff', 0.3)}
-          style={{ letterSpacing: '0.12em' }}
-        >
-          {clamped === 0
-            ? 'SITE CLEARED'
-            : `PRODUCT · ${clamped} ${clamped === 1 ? 'RELEASE' : 'RELEASES'}`}
-        </text>
-      </g>
+      {/* single anchored plate: placed by the scene collision pass, no truncation */}
+      {geometry.plate && (() => {
+        const text = clamped === 0
+          ? 'SITE CLEARED'
+          : `PRODUCT · ${clamped} ${clamped === 1 ? 'RELEASE' : 'RELEASES'}`;
+        const plate = geometry.plate;
+        return (
+          <g>
+            <line
+              x1={plate.x + plate.width}
+              y1={plate.y + plate.height / 2}
+              x2={plate.anchor.x}
+              y2={plate.anchor.y + 2}
+              stroke={mixHex(statusColor, '#ffffff', 0.2)}
+              strokeOpacity={0.5}
+              strokeWidth={0.9}
+            />
+            <rect
+              x={plate.x}
+              y={plate.y}
+              width={plate.width}
+              height={plate.height}
+              rx={3}
+              fill="#050c17"
+              fillOpacity={0.96}
+              stroke={mixHex(theme.border, statusColor, 0.6)}
+              strokeWidth={0.9}
+            />
+            <text
+              x={plate.x + plate.width / 2}
+              y={plate.y + 14.5}
+              textAnchor="middle"
+              fontSize={11}
+              fontWeight={700}
+              fill={mixHex(statusColor, '#ffffff', 0.34)}
+              style={{ letterSpacing: '0.06em' }}
+            >
+              {text}
+            </text>
+          </g>
+        );
+      })()}
     </>
   );
 }

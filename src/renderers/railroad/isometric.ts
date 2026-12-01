@@ -385,6 +385,15 @@ export function stationLabelWidth(label: string): number {
   return Math.min(118, Math.max(56, Math.round(textWidth) + 28));
 }
 
+export interface IsoPlate {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Point on the building the plate's leader attaches to. */
+  anchor: IsoPoint;
+}
+
 export interface IsoYard {
   polygon: IsoPoint[];
   /** Axis-aligned bounds of the platform polygon (for label collision checks). */
@@ -413,6 +422,8 @@ export interface IsoStation {
   baseRy: number;
   topCenter: IsoPoint;
   labelBox: { x: number; y: number; width: number; height: number };
+  /** Anchored landmark plate (product tower), placed by the collision pass. */
+  plate?: IsoPlate;
   antenna: { from: IsoPoint; to: IsoPoint };
   yard: IsoYard;
 }
@@ -439,6 +450,66 @@ function labelQuad(box: { x: number; y: number; width: number; height: number })
   ];
 }
 
+function rectOverlapsPolygon(
+  rect: { x: number; y: number; width: number; height: number },
+  polygon: IsoPoint[],
+): boolean {
+  return convexPolygonsOverlap(labelQuad(rect), polygon, 0);
+}
+
+/**
+ * Place anchored plates (landmark signage) first: they hug the building base,
+ * so candidates are tried around the front-left corner and must clear every
+ * footprint, yard and previously placed plate.
+ */
+export function placeStationPlates(
+  stations: IsoStation[],
+  viewport: IsoViewport,
+  specs: Record<string, { width: number; height: number }>,
+): IsoPlate[] {
+  const placed: IsoPlate[] = [];
+  for (const station of stations) {
+    const spec = specs[station.nodeId];
+    if (!spec) continue;
+    const anchor = toScreen(
+      { x: station.world.x - station.halfWidth * 0.7, y: station.world.y + station.halfDepth, z: 0 },
+      viewport,
+    );
+    const offsets = [
+      { dx: -spec.width - 8, dy: 4 },
+      { dx: -spec.width * 0.6, dy: 16 },
+      { dx: 8, dy: 10 },
+      { dx: -spec.width / 2, dy: 24 },
+      { dx: -spec.width - 8, dy: -14 },
+    ];
+    const fits = (x: number, y: number): boolean => {
+      if (x < 5 || y < 5) return false;
+      if (x + spec.width > viewport.width - 5) return false;
+      if (y + spec.height > viewport.height - 5) return false;
+      const rect = { x, y, width: spec.width, height: spec.height };
+      if (placed.some((other) => boxesOverlap(rect, other, 3))) return false;
+      for (const other of stations) {
+        if (boxesOverlap(rect, other.yard.polygonBox)) return false;
+        if (rectOverlapsPolygon(rect, other.footprint)) return false;
+      }
+      return true;
+    };
+    const candidate =
+      offsets
+        .map((offset) => ({ x: anchor.x + offset.dx, y: anchor.y + offset.dy }))
+        .find((point) => fits(point.x, point.y)) ?? { x: anchor.x - spec.width / 2, y: anchor.y + 24 };
+    const plate: IsoPlate = {
+      ...candidate,
+      width: spec.width,
+      height: spec.height,
+      anchor,
+    };
+    station.plate = plate;
+    placed.push(plate);
+  }
+  return placed;
+}
+
 /**
  * Deterministic label placement pass: keeps every sign inside the frame and
  * clear of other signs, foreign footprints and dock yards. Candidates are tried
@@ -450,8 +521,8 @@ export function placeStationLabels(stations: IsoStation[], viewport: IsoViewport
 
   for (const station of ordered) {
     const base = station.labelBox;
-    const offsets = [-52, 0, -34, 34, 52].flatMap((dx) =>
-      [0, -18, -34, 18, 34].map((dy) => ({ dx, dy })),
+    const offsets = [0, -30, 30, -56, 56, -84, 84, -112, 112].flatMap((dx) =>
+      [0, -18, -34, -50, 18, 34, 50].map((dy) => ({ dx, dy })),
     );
     offsets.sort(
       (a, b) => Math.abs(a.dx) + Math.abs(a.dy) - (Math.abs(b.dx) + Math.abs(b.dy)),
@@ -463,6 +534,9 @@ export function placeStationLabels(stations: IsoStation[], viewport: IsoViewport
       if (y + base.height > viewport.height - 5) return false;
       const candidate = { x, y, width: base.width, height: base.height };
       if (placed.some((other) => boxesOverlap(candidate, other))) return false;
+      if (stations.some((other) => other.plate && boxesOverlap(candidate, other.plate, 3))) {
+        return false;
+      }
       for (const other of stations) {
         if (other.nodeId === station.nodeId) continue;
         if (boxesOverlap(candidate, other.yard.polygonBox)) return false;
@@ -494,6 +568,8 @@ export interface IsoSceneOptions extends IsoViewportOptions {
   heights?: Record<string, number>;
   /** Nodes whose floating sign is not rendered (the landmark uses a base plate). */
   hideLabels?: string[];
+  /** Anchored plates to place before floating labels (landmark signage). */
+  plates?: Record<string, { width: number; height: number }>;
 }
 
 function lift(point: IsoPoint, height: number): IsoPoint {
@@ -646,6 +722,7 @@ export function buildIsoScene(layout: RailroadLayout, options: IsoSceneOptions =
   }
 
   const hidden = new Set(options.hideLabels ?? []);
+  placeStationPlates(Object.values(stations), viewport, options.plates ?? {});
   placeStationLabels(
     Object.values(stations).filter((station) => !hidden.has(station.nodeId)),
     viewport,

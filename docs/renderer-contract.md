@@ -125,17 +125,23 @@ activation, focus rings, `aria-pressed` and the accessible name are unchanged.
 
 - `floors = min(14, completedExecutions)` (completed status only, no new domain state),
   computed in `city.ts` and asserted for 0 / 1 / 5 / cap.
+- The tower is deliberately oversized: 16 u base, **20 u per floor**, ~26×20 u footprint. At five
+  releases it is ~2.5× the average building height, and the scene always reserves the full
+  14-floor volume so growth never rescales the map.
 - Floors are stacked blocks with a setback **per floor** and a bright cornice between floors, so
-  five releases read as five distinct bands without text. Each rendered floor group carries
-  `data-floor`; a test renders the map for 0/1/5/9/14 releases and asserts the group count.
+  five releases read as five distinct bands without text. Each floor band is ≥8 viewBox units
+  (~10.5 CSS px at 1600×1000); each rendered floor group carries `data-floor`; tests assert the
+  group count for 0/1/5/9/14 and the rise/width pattern.
 - 0 releases = cleared site (dashed footprint, crane, "SITE CLEARED"); each completed release
   adds a floor with lit windows and a brief fade-in (`.ft-floor-rise`, disabled under reduced
   motion). The newest floor is highlighted; a finished tower gets a roof cap.
 - The tower crane is only drawn while a release is genuinely in `deploy`/`production`; the
   scaffolding stays as a quiet construction hint until the tower reaches its cap. There is no
   perpetual animation.
-- A `PRODUCT · N RELEASES` plate is anchored to the foundation base (not floating), and the map
-  HUD shows `Product tower · N floors` next to the legend.
+- One plate only, `SITE CLEARED` (0 releases) or `PRODUCT · N RELEASES`, set in 11 u text and
+  placed by the collision pass around the foundation (never truncated, never over a sign, plot or
+  yard), with a short leader to the base. The map HUD shows `Product tower · N floors` next to
+  the legend.
 - The scene reserves the tower's vertical space so growth never rescales the map.
 
 ### Elevated tracks and freight trains
