@@ -892,15 +892,18 @@ function renderProductTower(
   statusColor: string,
 ): React.ReactNode {
   const clamped = Math.min(PRODUCT_TOWER_MAX_FLOORS, Math.max(0, floors));
+  const floorHeight = PRODUCT_FLOOR_HEIGHT;
+  const bodyHeight = floorHeight - 1.5;
   const foundation = plotBox(geometry, 0, 0, 21, 16, 0, PRODUCT_BASE_HEIGHT);
-  const builtTop = PRODUCT_BASE_HEIGHT + clamped * PRODUCT_FLOOR_HEIGHT;
+  const builtTop = PRODUCT_BASE_HEIGHT + clamped * floorHeight;
   const constructing = activeSite || clamped < PRODUCT_TOWER_MAX_FLOORS;
-  const mastTop = builtTop + (constructing ? 22 : 0);
   const scaffoldColor = activeSite ? theme.warning : '#54657e';
-  const floorSize = (index: number) => {
-    const step = Math.floor(index / 4);
-    return { halfWidth: 14 - step * 1.7, halfDepth: 10.5 - step * 1.2 };
-  };
+  // Every floor steps in: a stacked, unmistakable tower silhouette.
+  const floorSize = (index: number) => ({
+    halfWidth: 14 - index * 0.55,
+    halfDepth: 10.5 - index * 0.4,
+  });
+  const topSize = floorSize(Math.max(0, clamped - 1));
 
   return (
     <>
@@ -913,22 +916,22 @@ function renderProductTower(
       />
 
       {Array.from({ length: clamped }, (_, index) => {
-        const z0 = PRODUCT_BASE_HEIGHT + index * PRODUCT_FLOOR_HEIGHT;
+        const z0 = PRODUCT_BASE_HEIGHT + index * floorHeight;
         const { halfWidth, halfDepth } = floorSize(index);
-        const box = plotBox(geometry, 0, 0, halfWidth, halfDepth, z0, z0 + PRODUCT_FLOOR_HEIGHT - 1.4);
-        const slab = plotBox(
+        const box = plotBox(geometry, 0, 0, halfWidth, halfDepth, z0, z0 + bodyHeight);
+        const cornice = plotBox(
           geometry,
           0,
           0,
-          halfWidth + 0.8,
-          halfDepth + 0.8,
-          z0 + PRODUCT_FLOOR_HEIGHT - 1.9,
-          z0 + PRODUCT_FLOOR_HEIGHT - 0.7,
+          halfWidth + 0.9,
+          halfDepth + 0.9,
+          z0 + bodyHeight,
+          z0 + floorHeight,
         );
         const isNewest = index === clamped - 1 && !reducedMotion;
-        const floorTop = mixHex('#243349', '#ffffff', isNewest ? 0.14 : 0.06);
+        const floorTop = mixHex('#243349', '#ffffff', isNewest ? 0.16 : 0.07);
         return (
-          <g key={index} className={isNewest ? 'ft-floor-rise' : undefined}>
+          <g key={index} data-floor={index} className={isNewest ? 'ft-floor-rise' : undefined}>
             <Volume
               box={box}
               top={floorTop}
@@ -942,33 +945,33 @@ function renderProductTower(
                     face={box.rightFace}
                     rows={1}
                     columns={3}
-                    ratio={0.8}
+                    ratio={0.9}
                     seed={`floor-${index}`}
-                    litColor={mixHex(statusColor, '#ffffff', 0.28)}
+                    litColor={mixHex(statusColor, '#ffffff', 0.35)}
                     glassColor="#08111d"
-                    inset={0.18}
-                    bottomInset={0.2}
+                    inset={0.16}
+                    bottomInset={0.16}
                   />
                   <Windows
                     face={box.leftFace}
                     rows={1}
                     columns={2}
-                    ratio={0.55}
+                    ratio={0.7}
                     seed={`floor-l-${index}`}
-                    litColor={mixHex(statusColor, '#ffffff', 0.2)}
+                    litColor={mixHex(statusColor, '#ffffff', 0.25)}
                     glassColor="#08111d"
-                    inset={0.2}
-                    bottomInset={0.2}
+                    inset={0.18}
+                    bottomInset={0.16}
                   />
                 </>
               }
             />
-            {/* cornice band: makes the floor count legible */}
+            {/* bright cornice per floor: the floor count reads at a glance */}
             <Volume
-              box={slab}
-              top="#2b3a50"
-              left="#0e1725"
-              right="#0a121d"
+              box={cornice}
+              top="#6b7f9c"
+              left="#2a3748"
+              right="#1e2a39"
               edge="#060d18"
               strokeWidth={0.4}
             />
@@ -978,143 +981,143 @@ function renderProductTower(
 
       {clamped > 0 && (
         <Volume
-          box={plotBox(geometry, 0, 0, floorSize(clamped - 1).halfWidth + 1.2, floorSize(clamped - 1).halfDepth + 1.2, builtTop, builtTop + 1.8)}
-          top={mixHex('#4a5c74', statusColor, 0.25)}
+          box={plotBox(
+            geometry,
+            0,
+            0,
+            topSize.halfWidth + 1.4,
+            topSize.halfDepth + 1.4,
+            builtTop,
+            builtTop + 2.4,
+          )}
+          top={mixHex('#5f7391', statusColor, 0.12)}
           left="#1b2634"
           right="#141d29"
           edge="#080f1a"
           strokeWidth={0.5}
           roof={
-            <line
-              x1={screenPoint(geometry, -6, -4, builtTop + 1.8).x}
-              y1={screenPoint(geometry, -6, -4, builtTop + 1.8).y}
-              x2={screenPoint(geometry, -6, -4, builtTop + 8).x}
-              y2={screenPoint(geometry, -6, -4, builtTop + 8).y}
-              stroke="#8094ae"
-              strokeWidth={0.9}
-            />
+            <g aria-hidden="true">
+              <line
+                x1={screenPoint(geometry, 0, 0, builtTop + 2.4).x}
+                y1={screenPoint(geometry, 0, 0, builtTop + 2.4).y}
+                x2={screenPoint(geometry, 0, 0, builtTop + 11).x}
+                y2={screenPoint(geometry, 0, 0, builtTop + 11).y}
+                stroke="#93a7c2"
+                strokeWidth={1}
+              />
+              <circle cx={screenPoint(geometry, 0, 0, builtTop + 11.6).x} cy={screenPoint(geometry, 0, 0, builtTop + 11.6).y} r={1.6} fill={statusColor} opacity={0.9} />
+            </g>
           }
         />
       )}
 
       {constructing && (
-        <>
-          {/* scaffolding on the exposed face */}
-          <g stroke={scaffoldColor} strokeWidth={0.8} opacity={activeSite ? 0.8 : 0.4}>
-            {[0, 1, 2, 3].map((row) => {
-              const z = PRODUCT_BASE_HEIGHT + row * PRODUCT_FLOOR_HEIGHT * 1.5;
-              if (z > builtTop + 2) return null;
-              const left = screenPoint(geometry, 14.5, 11, z);
-              const right = screenPoint(geometry, 14.5, -11, z);
-              return <line key={`h-${row}`} x1={left.x} y1={left.y} x2={right.x} y2={right.y} />;
-            })}
-            {[-11, 0, 11].map((dy) => {
-              const bottom = screenPoint(geometry, 14.5, dy, PRODUCT_BASE_HEIGHT);
-              const top = screenPoint(geometry, 14.5, dy, builtTop + 4);
-              return <line key={`v-${dy}`} x1={bottom.x} y1={bottom.y} x2={top.x} y2={top.y} />;
-            })}
-          </g>
-          <Volume
-            box={plotBox(geometry, -27, 10, 2.4, 2.4, 0, mastTop)}
-            top="#3f4d62"
-            left="#2b3748"
-            right="#222c3a"
-            edge="#101a28"
-            roof={
-              <g aria-hidden="true">
-                <line
-                  x1={screenPoint(geometry, -27, 10, mastTop).x}
-                  y1={screenPoint(geometry, -27, 10, mastTop).y}
-                  x2={screenPoint(geometry, -27, 10, mastTop).x + 34}
-                  y2={screenPoint(geometry, -27, 10, mastTop).y - 10}
-                  stroke="#7b8da6"
-                  strokeWidth={1.6}
-                />
-                <line
-                  x1={screenPoint(geometry, -27, 10, mastTop).x}
-                  y1={screenPoint(geometry, -27, 10, mastTop).y}
-                  x2={screenPoint(geometry, -27, 10, mastTop).x - 12}
-                  y2={screenPoint(geometry, -27, 10, mastTop).y + 10}
-                  stroke="#5b6c84"
-                  strokeWidth={1.4}
-                />
-                <line
-                  x1={screenPoint(geometry, -27, 10, mastTop).x + 30}
-                  y1={screenPoint(geometry, -27, 10, mastTop).y - 8}
-                  x2={screenPoint(geometry, -27, 10, mastTop).x + 30}
-                  y2={
-                    screenPoint(geometry, -27, 10, mastTop).y + (activeSite ? 18 : 6)
-                  }
-                  stroke={activeSite ? theme.warning : '#5b6c84'}
-                  strokeWidth={1}
-                  strokeDasharray="2 2"
-                />
-                <rect
-                  x={screenPoint(geometry, -27, 10, mastTop).x + 27}
-                  y={screenPoint(geometry, -27, 10, mastTop).y + (activeSite ? 18 : 6)}
-                  width={6}
-                  height={3}
-                  rx={0.8}
-                  fill={activeSite ? theme.warning : '#6b7d96'}
-                />
-              </g>
-            }
-          />
-        </>
-      )}
-
-      {clamped === 0 && (
-        <g>
-          <polygon
-            points={poly([
-              screenPoint(geometry, -13, -10, PRODUCT_BASE_HEIGHT),
-              screenPoint(geometry, 13, -10, PRODUCT_BASE_HEIGHT),
-              screenPoint(geometry, 13, 10, PRODUCT_BASE_HEIGHT),
-              screenPoint(geometry, -13, 10, PRODUCT_BASE_HEIGHT),
-            ])}
-            fill="none"
-            stroke={activeSite ? theme.warning : '#4a5c74'}
-            strokeWidth={0.9}
-            strokeDasharray="3 3"
-            opacity={0.8}
-          />
-          <text
-            x={geometry.center.x}
-            y={geometry.center.y - 16}
-            textAnchor="middle"
-            fontSize={6.6}
-            fill={theme.textMuted}
-            style={{ letterSpacing: '0.12em' }}
-          >
-            SITE CLEARED
-          </text>
+        <g stroke={scaffoldColor} strokeWidth={0.8} opacity={activeSite ? 0.8 : 0.38}>
+          {[0, 1, 2, 3].map((row) => {
+            const z = PRODUCT_BASE_HEIGHT + row * floorHeight * 1.5;
+            if (z > builtTop + 2) return null;
+            const left = screenPoint(geometry, 14.5, 11, z);
+            const right = screenPoint(geometry, 14.5, -11, z);
+            return <line key={`h-${row}`} x1={left.x} y1={left.y} x2={right.x} y2={right.y} />;
+          })}
+          {[-11, 0, 11].map((dy) => {
+            const bottom = screenPoint(geometry, 14.5, dy, PRODUCT_BASE_HEIGHT);
+            const top = screenPoint(geometry, 14.5, dy, builtTop + 4);
+            return <line key={`v-${dy}`} x1={bottom.x} y1={bottom.y} x2={top.x} y2={top.y} />;
+          })}
         </g>
       )}
 
-      {/* plate anchored to the foundation base, not floating */}
+      {/* tower crane only while a release is actually being built/deployed */}
+      {activeSite && (
+        <Volume
+          box={plotBox(geometry, -27, 10, 2.4, 2.4, 0, builtTop + 22)}
+          top="#4a5c74"
+          left="#2b3748"
+          right="#222c3a"
+          edge="#101a28"
+          roof={
+            <g aria-hidden="true">
+              <line
+                x1={screenPoint(geometry, -27, 10, builtTop + 22).x}
+                y1={screenPoint(geometry, -27, 10, builtTop + 22).y}
+                x2={screenPoint(geometry, -27, 10, builtTop + 22).x + 34}
+                y2={screenPoint(geometry, -27, 10, builtTop + 22).y - 10}
+                stroke="#93a7c2"
+                strokeWidth={1.8}
+              />
+              <line
+                x1={screenPoint(geometry, -27, 10, builtTop + 22).x}
+                y1={screenPoint(geometry, -27, 10, builtTop + 22).y}
+                x2={screenPoint(geometry, -27, 10, builtTop + 22).x - 12}
+                y2={screenPoint(geometry, -27, 10, builtTop + 22).y + 10}
+                stroke="#5b6c84"
+                strokeWidth={1.4}
+              />
+              <line
+                x1={screenPoint(geometry, -27, 10, builtTop + 22).x + 30}
+                y1={screenPoint(geometry, -27, 10, builtTop + 22).y - 8}
+                x2={screenPoint(geometry, -27, 10, builtTop + 22).x + 30}
+                y2={screenPoint(geometry, -27, 10, builtTop + 22).y - 8 + 26}
+                stroke={theme.warning}
+                strokeWidth={1}
+                strokeDasharray="2 2"
+              />
+              <rect
+                x={screenPoint(geometry, -27, 10, builtTop + 22).x + 27}
+                y={screenPoint(geometry, -27, 10, builtTop + 22).y + 15}
+                width={6}
+                height={3}
+                rx={0.8}
+                fill={theme.warning}
+              />
+            </g>
+          }
+        />
+      )}
+
+      {clamped === 0 && (
+        <polygon
+          points={poly([
+            screenPoint(geometry, -13, -10, PRODUCT_BASE_HEIGHT),
+            screenPoint(geometry, 13, -10, PRODUCT_BASE_HEIGHT),
+            screenPoint(geometry, 13, 10, PRODUCT_BASE_HEIGHT),
+            screenPoint(geometry, -13, 10, PRODUCT_BASE_HEIGHT),
+          ])}
+          fill="none"
+          stroke={activeSite ? theme.warning : '#4a5c74'}
+          strokeWidth={0.9}
+          strokeDasharray="3 3"
+          opacity={0.8}
+        />
+      )}
+
+      {/* single anchored plate: the only production sign */}
       <g>
         <polygon
           points={poly([
-            { x: foundation.rightFace[2]!.x - 30, y: foundation.rightFace[2]!.y + 2 },
-            { x: foundation.rightFace[2]!.x + 26, y: foundation.rightFace[2]!.y + 2 },
-            { x: foundation.rightFace[2]!.x + 26, y: foundation.rightFace[2]!.y + 12 },
-            { x: foundation.rightFace[2]!.x - 30, y: foundation.rightFace[2]!.y + 12 },
+            { x: foundation.rightFace[2]!.x - 32, y: foundation.rightFace[2]!.y + 2 },
+            { x: foundation.rightFace[2]!.x + 28, y: foundation.rightFace[2]!.y + 2 },
+            { x: foundation.rightFace[2]!.x + 28, y: foundation.rightFace[2]!.y + 13 },
+            { x: foundation.rightFace[2]!.x - 32, y: foundation.rightFace[2]!.y + 13 },
           ])}
           fill="#050c17"
-          opacity={0.92}
-          stroke={mixHex(theme.border, statusColor, 0.45)}
+          opacity={0.94}
+          stroke={mixHex(theme.border, statusColor, 0.5)}
           strokeWidth={0.6}
         />
         <text
           x={foundation.rightFace[2]!.x - 2}
-          y={foundation.rightFace[2]!.y + 9}
+          y={foundation.rightFace[2]!.y + 10}
           textAnchor="middle"
-          fontSize={6.2}
+          fontSize={6.4}
           fontWeight={700}
           fill={mixHex(statusColor, '#ffffff', 0.3)}
           style={{ letterSpacing: '0.12em' }}
         >
-          PRODUCT · {clamped} {clamped === 1 ? 'RELEASE' : 'RELEASES'}
+          {clamped === 0
+            ? 'SITE CLEARED'
+            : `PRODUCT · ${clamped} ${clamped === 1 ? 'RELEASE' : 'RELEASES'}`}
         </text>
       </g>
     </>

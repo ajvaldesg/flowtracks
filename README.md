@@ -218,8 +218,9 @@ accessibility names for buildings and trains.
 - No persistence: refresh restarts the simulation. History is in-memory.
 - Replay is deterministic scenario restart plus event-log reconstruction; there is no scrubbing
   UI for historical timelines yet.
-- The isometric map fits narrow screens at 100% and hides building signs below 640 px (the
-  station inspector identifies a tapped district); there is no pinch-zoom, only the zoom buttons.
+- The isometric map fits narrow screens at 100% and hides building signs below 640 px (a hint
+  plus the station inspector identify a tapped district); there is no pinch-zoom, only the zoom
+  buttons.
 - The isometric view is a fixed 30° projection: the city cannot be freely rotated or orbited, and
   occlusion is handled by painter ordering rather than a depth buffer.
 - Conditional routes are evaluated on execution metadata only (no expressions); all `when` values
@@ -263,7 +264,7 @@ accessibility names for buildings and trains.
 | Clicking a train opens accurate details      | ✅ drawer + keyboard activation                  |
 | Pause, resume, speed, reset, replay work     | ✅ header controls + engine tests                |
 | Reduced motion supported                     | ✅ CSS media + renderer prop, tested             |
-| Core domain tests pass                       | ✅ 57 tests (26 existing + 31 city/isometric)    |
+| Core domain tests pass                       | ✅ 72 tests (26 existing + 46 city/routing)    |
 | No secrets or private data                   | ✅ synthetic fixtures only                       |
 | README explains future provider integrations | ✅ provider contract + docs                      |
 | Original visual design                       | ✅ original SVG city, tracks, trains and layout  |

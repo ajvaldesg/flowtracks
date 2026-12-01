@@ -211,6 +211,7 @@ export function RailroadMap({
       buildIsoScene(layout, {
         labels: Object.fromEntries(workflow.nodes.map((node) => [node.id, node.label])),
         heights,
+        hideLabels: ['production'],
       }),
     [layout, workflow.nodes, heights],
   );

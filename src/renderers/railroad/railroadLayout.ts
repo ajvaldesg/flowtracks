@@ -151,7 +151,8 @@ function boundaryDistance(station: StationLayout, ux: number, uy: number): numbe
     Math.abs(localX) > 1e-6 ? station.halfWidth / Math.abs(localX) : Number.POSITIVE_INFINITY;
   const ty =
     Math.abs(localY) > 1e-6 ? station.halfDepth / Math.abs(localY) : Number.POSITIVE_INFINITY;
-  return Math.min(tx, ty) + 4;
+  // Clearance keeps the ballast bed outside the plot plinth.
+  return Math.min(tx, ty) + 12;
 }
 
 function boundaryPoint(from: StationLayout, to: Point): Point {

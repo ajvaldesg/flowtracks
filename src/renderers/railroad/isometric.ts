@@ -492,6 +492,8 @@ export interface IsoSceneOptions extends IsoViewportOptions {
   labels?: Record<string, string>;
   /** World-space height reserved per node (building + crane + label clearance). */
   heights?: Record<string, number>;
+  /** Nodes whose floating sign is not rendered (the landmark uses a base plate). */
+  hideLabels?: string[];
 }
 
 function lift(point: IsoPoint, height: number): IsoPoint {
@@ -643,7 +645,11 @@ export function buildIsoScene(layout: RailroadLayout, options: IsoSceneOptions =
     routes[route.routeId] = projectRoute(route, viewport);
   }
 
-  placeStationLabels(Object.values(stations), viewport);
+  const hidden = new Set(options.hideLabels ?? []);
+  placeStationLabels(
+    Object.values(stations).filter((station) => !hidden.has(station.nodeId)),
+    viewport,
+  );
 
   return { viewport, stations, routes, bounds };
 }

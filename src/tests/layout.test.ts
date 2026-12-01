@@ -11,6 +11,7 @@ import {
   ISO_VIEWBOX_WIDTH,
   buildIsoScene,
   convexPolygonsOverlap,
+  isoBox,
   pointInPolygon,
 } from '../renderers/railroad/isometric';
 import {
@@ -132,6 +133,34 @@ describe('isometric layout', () => {
       }
     }
 
+    expect(violations).toEqual([]);
+  });
+
+  it('keeps rails clear of the sidewalk plinth, not just the footprint', () => {
+    const violations: string[] = [];
+    const plinths = Object.values(layout.stations).map((station) => ({
+      nodeId: station.nodeId,
+      polygon: isoBox(
+        station,
+        station.halfWidth + 5,
+        station.halfDepth + 5,
+        0,
+        0,
+        scene.viewport,
+        station.rotation,
+      ).top,
+    }));
+
+    for (const route of Object.values(scene.routes)) {
+      for (const sample of route.samples) {
+        for (const plinth of plinths) {
+          if (plinth.nodeId === route.from || plinth.nodeId === route.to) continue;
+          if (pointInPolygon(sample, plinth.polygon)) {
+            violations.push(`${route.routeId} clips the plinth of ${plinth.nodeId}`);
+          }
+        }
+      }
+    }
     expect(violations).toEqual([]);
   });
 

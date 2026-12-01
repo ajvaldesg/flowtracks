@@ -107,9 +107,14 @@ automated → factory, human → civic, terminal → office).
 Each building has exactly **one** upright sign: a single-line card with a status dot, the type
 glyph and the stage name, attached by a short leader. A deterministic placement pass tries
 nearest offsets and guarantees that no sign overlaps another sign, a foreign footprint or a dock
-yard, and that every sign stays inside the frame. On narrow screens (≤640 px) signs are hidden
-because the whole city is fitted at 100% and the text would be unreadable; tapping a district
-opens the station inspector instead.
+yard, and that every sign stays inside the frame. The product landmark is the exception: its
+only sign is the plate anchored to the foundation (`SITE CLEARED` at zero releases,
+`PRODUCT · N RELEASES` otherwise) — no floating card, no duplicate text.
+
+On narrow screens (≤640 px) the floating signs are hidden because the whole city is fitted at
+100% and the text would be unreadable. A `Toca un distrito para identificarlo` hint appears on the
+map and tapping a district opens the station inspector; QA asserts every interactive building
+box stays inside the map frame.
 
 All of it is still inside the `<g role="button" tabIndex={0} aria-label=…>`, so keyboard
 activation, focus rings, `aria-pressed` and the accessible name are unchanged.
@@ -120,13 +125,15 @@ activation, focus rings, `aria-pressed` and the accessible name are unchanged.
 
 - `floors = min(14, completedExecutions)` (completed status only, no new domain state),
   computed in `city.ts` and asserted for 0 / 1 / 5 / cap.
-- Floors are stepped: half extents shrink every four floors, and every floor ends in a darker
-  cornice band, so the floor count is legible without text (five releases read as five bands).
+- Floors are stacked blocks with a setback **per floor** and a bright cornice between floors, so
+  five releases read as five distinct bands without text. Each rendered floor group carries
+  `data-floor`; a test renders the map for 0/1/5/9/14 releases and asserts the group count.
 - 0 releases = cleared site (dashed footprint, crane, "SITE CLEARED"); each completed release
   adds a floor with lit windows and a brief fade-in (`.ft-floor-rise`, disabled under reduced
   motion). The newest floor is highlighted; a finished tower gets a roof cap.
-- The tower crane and scaffolding exist while the tower is under construction and brighten only
-  while a release is genuinely in `deploy`/`production`; there is no perpetual animation.
+- The tower crane is only drawn while a release is genuinely in `deploy`/`production`; the
+  scaffolding stays as a quiet construction hint until the tower reaches its cap. There is no
+  perpetual animation.
 - A `PRODUCT · N RELEASES` plate is anchored to the foundation base (not floating), and the map
   HUD shows `Product tower · N floors` next to the legend.
 - The scene reserves the tower's vertical space so growth never rescales the map.

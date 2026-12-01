@@ -120,6 +120,80 @@ describe('railroad renderer', () => {
   });
 });
 
+describe('product tower', () => {
+  it.each([0, 1, 5, 9, 14])('renders exactly %i floor groups', (floors) => {
+    const completed = Array.from({ length: floors }, (_, index) => ({
+      ...runningExecution,
+      id: `RUN-20${index}`,
+      status: 'completed' as const,
+      completedAt: 0,
+      currentStageId: 'production',
+    }));
+    const { container } = render(
+      <RailroadMap
+        workflow={defaultWorkflow}
+        executions={completed}
+        events={[]}
+        onExecutionSelect={() => undefined}
+        onNodeSelect={() => undefined}
+        simTime={0}
+        reducedMotion
+      />,
+    );
+    expect(container.querySelectorAll('[data-floor]')).toHaveLength(floors);
+  });
+
+  it('stacks floors as distinct setback bands', () => {
+    const floors = 5;
+    const completed = Array.from({ length: floors }, (_, index) => ({
+      ...runningExecution,
+      id: `RUN-30${index}`,
+      status: 'completed' as const,
+      completedAt: 0,
+      currentStageId: 'production',
+    }));
+    const { container } = render(
+      <RailroadMap
+        workflow={defaultWorkflow}
+        executions={completed}
+        events={[]}
+        onExecutionSelect={() => undefined}
+        onNodeSelect={() => undefined}
+        simTime={0}
+        reducedMotion
+      />,
+    );
+
+    const boxes = [...container.querySelectorAll('[data-floor]')].map((group) => {
+      const points = [...group.querySelectorAll('polygon')].flatMap((polygon) =>
+        (polygon.getAttribute('points') ?? '')
+          .trim()
+          .split(' ')
+          .filter((pair) => pair.includes(','))
+          .map((pair) => pair.split(',').map(Number) as [number, number]),
+      );
+      const xs = points.map(([x]) => x);
+      const ys = points.map(([, y]) => y);
+      return {
+        width: Math.max(...xs) - Math.min(...xs),
+        top: Math.min(...ys),
+        bottom: Math.max(...ys),
+      };
+    });
+
+    expect(boxes).toHaveLength(floors);
+    for (let index = 1; index < boxes.length; index += 1) {
+      // Each floor sits visibly above the previous one (a stack, not one block).
+      const rise = boxes[index - 1]!.top - boxes[index]!.top;
+      expect(rise).toBeGreaterThan(3);
+      expect(rise).toBeLessThan(9);
+      // Setbacks: higher floors are narrower.
+      expect(boxes[index]!.width).toBeLessThanOrEqual(boxes[index - 1]!.width);
+    }
+    expect(boxes[floors - 1]!.width).toBeLessThan(boxes[0]!.width);
+  });
+});
+
 describe('execution details drawer', () => {
   it('shows accurate execution details for the selected train', () => {
     useExecutionStore.getState().setSnapshot([runningExecution], []);

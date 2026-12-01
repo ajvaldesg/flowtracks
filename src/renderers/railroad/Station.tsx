@@ -3,7 +3,7 @@ import { theme } from '../../config/theme';
 import type { WorkflowNode } from '../../domain/workflow';
 import { mixHex } from './color';
 import { Building } from './Building';
-import { plotBox, poly, screenPoint } from './city';
+import { buildingKindFor, plotBox, poly, screenPoint } from './city';
 import {
   ISO_LABEL_HEIGHT,
   ISO_YARD_OFFSET,
@@ -71,6 +71,7 @@ function StationComponent({
   const color = STATUS_COLORS[status];
   const { center, baseRx, baseRy, labelBox, antenna, yard } = geometry;
   const ariaLabel = `${node.label}, ${TYPE_LABEL[node.type]}, status ${status}`;
+  const showSign = buildingKindFor(node) !== 'product';
 
   const activity =
     activeWorkers > 0 ? 1 : waitingCount > 0 ? 0.65 : status === 'passed' ? 0.5 : 0.16;
@@ -222,6 +223,7 @@ function StationComponent({
       )}
 
       {/* floating label card — upright text, short leader line */}
+      {showSign && (
       <g className="ft-station-label">
       <line
         x1={antenna.to.x}
@@ -266,6 +268,7 @@ function StationComponent({
         {stationLabelText(node.label)}
       </text>
       </g>
+      )}
 
       {waitingCount > 0 && (
         <g>
