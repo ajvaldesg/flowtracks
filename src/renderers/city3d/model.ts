@@ -220,6 +220,15 @@ export interface TrainPlacement3D {
   showLabel: boolean;
 }
 
+/**
+ * Yaw for a train modelled along local +X so it follows a ground tangent.
+ * Rotating +X by yaw θ about Y yields (cosθ, 0, −sinθ); solving for the tangent
+ * gives θ = atan2(−tz, tx).
+ */
+export function headingForTangent(tangent: { x: number; z: number }): number {
+  return Math.atan2(-tangent.z, tangent.x);
+}
+
 /** Derive every train pose from the simulation clock (no wall clock). */
 export function trainPlacements(
   model: City3DModel,
@@ -241,7 +250,7 @@ export function trainPlacements(
       placements.push({
         execution,
         position: { x: point.x, y: RAIL_HEIGHT + 1.6, z: point.z },
-        heading: Math.atan2(tangent.x, tangent.z),
+        heading: headingForTangent(tangent),
         docked: false,
         progress: t,
         showLabel: t > 0.22 && t < 0.78,
@@ -268,6 +277,8 @@ export function trainPlacements(
           y: CITY_YARD_HEIGHT + 1.2,
           z: station.yard.z + row * 13,
         },
+        // The dock platform is axis-aligned in three space, so a parked train
+        // faces +X; only the travelling pose follows the curve tangent.
         heading: 0,
         docked: true,
         progress: -1,

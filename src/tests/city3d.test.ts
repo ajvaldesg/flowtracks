@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
 import { defaultWorkflow } from '../config/defaultWorkflow';
 import type { WorkflowExecution } from '../domain/execution';
 import {
@@ -6,6 +7,7 @@ import {
   buildCity3DModel,
   cameraFraming,
   containerColor,
+  headingForTangent,
   sampleRoutePoints,
   trainConsist,
   trainPlacements,
@@ -139,6 +141,51 @@ describe('city 3D model', () => {
     expect(placement.position.x).toBeCloseTo(station.yard.x, 5);
     expect(placement.position.z).toBeCloseTo(station.yard.z, 5);
     expect(placement.showLabel).toBe(true);
+  });
+
+  it('points the locomotive (+X) along the rail tangent', () => {
+    const forward = new Vector3();
+    for (const route of model.routes) {
+      let previous: number | null = null;
+      for (let step = 0; step <= 40; step += 1) {
+        const t = Math.min(0.999, Math.max(0.001, step / 40));
+        const tangent = route.curve.getTangentAt(t);
+        const heading = headingForTangent(tangent);
+        forward.set(Math.cos(heading), 0, -Math.sin(heading));
+        const expected = new Vector3(tangent.x, 0, tangent.z).normalize();
+        expect(forward.dot(expected)).toBeGreaterThan(0.999);
+
+        if (previous !== null) {
+          let delta = Math.abs(heading - previous);
+          if (delta > Math.PI) delta = 2 * Math.PI - delta;
+          // No wrap-around jumps; real curves may still turn quickly.
+          expect(delta).toBeLessThan(0.6);
+        }
+        previous = heading;
+      }
+    }
+  });
+
+  it('uses the tangent heading for travelling trains', () => {
+    const route = model.layout.routes['tests-security']!;
+    const travelling = execution('RUN-3002', {
+      transition: {
+        from: 'tests',
+        to: 'security',
+        routeId: 'tests-security',
+        startAt: 0,
+        endAt: 4000,
+        reason: 'success',
+      },
+    });
+    const placement = trainPlacements(model, [travelling], 2000)[0]!;
+    const curve = model.routes.find((item) => item.routeId === 'tests-security')!;
+    const tangent = curve.curve.getTangentAt(0.5);
+    const expected = new Vector3(Math.cos(placement.heading), 0, -Math.sin(placement.heading));
+    expect(expected.dot(new Vector3(tangent.x, 0, tangent.z).normalize())).toBeGreaterThan(0.99);
+    // Only yaw is produced; consumers apply it on the Y axis.
+    expect(Number.isFinite(placement.heading)).toBe(true);
+    expect(route).toBeDefined();
   });
 
   it('keeps the plan centred in three space', () => {
