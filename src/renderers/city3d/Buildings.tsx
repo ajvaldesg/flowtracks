@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { Edges } from '@react-three/drei';
 import { theme } from '../../config/theme';
 import type { WorkflowNode } from '../../domain/workflow';
 import { buildingSpec, PRODUCT_TOWER_MAX_FLOORS } from '../railroad/city';
@@ -16,7 +17,63 @@ interface DistrictProps {
   onSelect: (nodeId: string) => void;
 }
 
-const STEEL = '#2b3a50';
+/** Mid-tone base colours per district (no navy silhouettes on black). */
+const KIND_BASE: Record<string, string> = {
+  warehouse: '#44403c',
+  studio: '#475569',
+  factory: '#334155',
+  lab: '#1e3a4a',
+  vault: '#44403c',
+  office: '#334155',
+  civic: '#475569',
+  logistics: '#1e3a4a',
+  product: '#334155',
+};
+
+const STEEL = '#475569';
+const EDGE = '#93a7c2';
+
+interface BlockProps {
+  position: [number, number, number];
+  args: [number, number, number];
+  color: string;
+  rotation?: [number, number, number];
+  edges?: boolean;
+  roughness?: number;
+  metalness?: number;
+  emissive?: string;
+  emissiveIntensity?: number;
+  shadow?: boolean;
+}
+
+/** A low-poly volume with flat shading and a subtle outline. */
+function Block({
+  position,
+  args,
+  color,
+  rotation,
+  edges = true,
+  roughness = 0.82,
+  metalness = 0.05,
+  emissive,
+  emissiveIntensity = 0,
+  shadow = true,
+}: BlockProps) {
+  return (
+    <mesh castShadow={shadow} receiveShadow position={position} rotation={rotation}>
+      <boxGeometry args={args} />
+      <meshStandardMaterial
+        color={color}
+        roughness={roughness}
+        metalness={metalness}
+        emissive={emissive ?? '#000000'}
+        emissiveIntensity={emissiveIntensity}
+        flatShading
+      />
+      {edges && <Edges scale={1.002} color={EDGE} threshold={20} />}
+    </mesh>
+  );
+}
 
 function WindowBand({
   position,
@@ -33,7 +90,7 @@ function WindowBand({
     <mesh position={position}>
       <boxGeometry args={size} />
       <meshStandardMaterial
-        color="#0a1626"
+        color="#10202f"
         emissive={color}
         emissiveIntensity={intensity}
         roughness={0.35}
@@ -43,7 +100,6 @@ function WindowBand({
   );
 }
 
-/** One workflow stage as a low-poly district block. */
 export const District = memo(function District({
   node,
   station,
@@ -55,10 +111,11 @@ export const District = memo(function District({
   onSelect,
 }: DistrictProps) {
   const spec = buildingSpec(station.kind);
-  const shell = mixHex('#2b405e', spec.accent, activity > 0.1 ? 0.24 : 0.12);
-  const roof = mixHex(shell, '#ffffff', 0.08);
-  const lit = mixHex(statusColor, '#ffffff', 0.25);
-  const intensity = 0.15 + activity * 1.15;
+  const base = mixHex(KIND_BASE[station.kind] ?? '#334155', spec.accent, 0.1);
+  const shell = activity > 0.1 ? mixHex(base, '#ffffff', 0.06) : base;
+  const roof = mixHex(shell, '#ffffff', 0.14);
+  const lit = mixHex(statusColor, '#ffffff', 0.3);
+  const intensity = 0.25 + activity * 1.5;
   const { halfWidth: hw, halfDepth: hd } = station;
 
   const over = {
@@ -76,18 +133,15 @@ export const District = memo(function District({
       case 'warehouse':
         return (
           <>
-            <mesh castShadow receiveShadow position={[4, 8, 2]}>
-              <boxGeometry args={[62, 16, 38]} />
-              <meshStandardMaterial color={shell} roughness={0.85} flatShading />
-            </mesh>
+            <Block position={[4, 8, 2]} args={[64, 16, 40]} color={shell} />
             <mesh castShadow position={[4, 18.5, 2]} rotation={[0, Math.PI / 4, 0]}>
-              <coneGeometry args={[34, 7, 4]} />
+              <coneGeometry args={[36, 8, 4]} />
               <meshStandardMaterial color={roof} roughness={0.9} flatShading />
             </mesh>
             {[0, 1, 2].map((index) => (
               <WindowBand
                 key={index}
-                position={[-12 + index * 15, 8, 21.2]}
+                position={[-12 + index * 15, 8, 22.2]}
                 size={[8, 5, 0.4]}
                 color={lit}
                 intensity={intensity}
@@ -98,39 +152,30 @@ export const District = memo(function District({
               [-34, 2, 2],
               [-34, 6.4, -8],
             ].map(([x, y, z], index) => (
-              <mesh key={index} castShadow position={[x, y + 1.4, z]}>
-                <boxGeometry args={[10, 2.8, 4.4]} />
-                <meshStandardMaterial
-                  color={[theme.warning, theme.accent, theme.queued][index]}
-                  roughness={0.8}
-                  flatShading
-                />
-              </mesh>
+              <Block
+                key={index}
+                position={[x, y + 1.4, z]}
+                args={[10, 2.8, 4.4]}
+                color={[theme.warning, theme.accent, theme.queued][index] ?? theme.accent}
+                edges={false}
+                roughness={0.75}
+              />
             ))}
           </>
         );
       case 'studio':
         return (
           <>
-            <mesh castShadow receiveShadow position={[0, 7, 0]}>
-              <boxGeometry args={[44, 14, 32]} />
-              <meshStandardMaterial color={shell} roughness={0.8} flatShading />
-            </mesh>
-            <mesh castShadow position={[-2, 16, -2]}>
-              <boxGeometry args={[30, 6, 24]} />
-              <meshStandardMaterial color={mixHex(shell, '#ffffff', 0.06)} roughness={0.85} flatShading />
-            </mesh>
-            <WindowBand position={[0, 7, 16.3]} size={[36, 8, 0.4]} color={lit} intensity={intensity * 1.1} />
-            <WindowBand position={[22.3, 7, 0]} size={[0.4, 8, 24]} color={lit} intensity={intensity} />
+            <Block position={[0, 7, 0]} args={[46, 14, 34]} color={shell} />
+            <Block position={[-2, 16, -2]} args={[30, 6, 24]} color={roof} />
+            <WindowBand position={[0, 7, 17.3]} size={[36, 8, 0.4]} color={lit} intensity={intensity * 1.2} />
+            <WindowBand position={[23.3, 7, 0]} size={[0.4, 8, 24]} color={lit} intensity={intensity} />
           </>
         );
       case 'factory':
         return (
           <>
-            <mesh castShadow receiveShadow position={[0, 10, 0]}>
-              <boxGeometry args={[64, 20, 40]} />
-              <meshStandardMaterial color={shell} roughness={0.9} flatShading />
-            </mesh>
+            <Block position={[0, 10, 0]} args={[64, 20, 40]} color={shell} />
             {[-18, 0, 18].map((x) => (
               <mesh key={x} castShadow position={[x, 23, 0]} rotation={[0, 0, -0.35]}>
                 <boxGeometry args={[16, 2.2, 40]} />
@@ -140,152 +185,113 @@ export const District = memo(function District({
             {[-20, -8].map((x, index) => (
               <group key={x} position={[x, 0, -12]}>
                 <mesh castShadow position={[0, 23 + index * 3, 0]}>
-                  <cylinderGeometry args={[2.4, 2.8, 46 + index * 6, 8]} />
-                  <meshStandardMaterial color="#5d6b7d" roughness={0.9} flatShading />
+                  <cylinderGeometry args={[2.6, 3, 46 + index * 6, 8]} />
+                  <meshStandardMaterial color="#64748b" roughness={0.9} flatShading />
                 </mesh>
                 <mesh position={[0, 46 + index * 3, 0]}>
-                  <cylinderGeometry args={[2.9, 2.9, 1.2, 8]} />
-                  <meshStandardMaterial color="#3a4658" roughness={0.9} />
+                  <cylinderGeometry args={[3.1, 3.1, 1.2, 8]} />
+                  <meshStandardMaterial color="#475569" roughness={0.9} />
                 </mesh>
               </group>
             ))}
-            <WindowBand position={[0, 9, 20.3]} size={[44, 7, 0.4]} color={lit} intensity={intensity} />
-            <WindowBand position={[32.3, 9, 0]} size={[0.4, 7, 28]} color={lit} intensity={intensity} />
+            <WindowBand position={[0, 9, 21.3]} size={[44, 7, 0.4]} color={lit} intensity={intensity} />
+            <WindowBand position={[33.3, 9, 0]} size={[0.4, 7, 28]} color={lit} intensity={intensity} />
           </>
         );
       case 'lab':
         return (
           <>
-            <mesh castShadow receiveShadow position={[0, 15, 0]}>
-              <boxGeometry args={[44, 30, 36]} />
-              <meshStandardMaterial color={shell} roughness={0.35} metalness={0.25} flatShading />
-            </mesh>
+            <Block position={[0, 15, 0]} args={[44, 30, 36]} color={shell} roughness={0.45} metalness={0.15} />
             {[5, 12, 19, 26].map((y) => (
               <group key={y}>
-                <WindowBand position={[0, y, 18.3]} size={[38, 3.4, 0.4]} color={lit} intensity={intensity * 1.5} />
-                <WindowBand position={[22.3, y, 0]} size={[0.4, 3.4, 30]} color={lit} intensity={intensity * 1.2} />
+                <WindowBand position={[0, y, 19.2]} size={[38, 3.4, 0.4]} color={lit} intensity={intensity * 1.7} />
+                <WindowBand position={[23.2, y, 0]} size={[0.4, 3.4, 30]} color={lit} intensity={intensity * 1.3} />
               </group>
             ))}
-            <mesh position={[12, 31.5, 0]}>
-              <boxGeometry args={[10, 3, 12]} />
-              <meshStandardMaterial color="#3c4c63" roughness={0.9} />
-            </mesh>
+            <Block position={[12, 31.5, 0]} args={[10, 3, 12]} color="#475569" edges={false} />
           </>
         );
       case 'vault':
         return (
           <>
-            <mesh castShadow receiveShadow position={[0, 9, 0]}>
-              <boxGeometry args={[52, 18, 40]} />
-              <meshStandardMaterial color={shell} roughness={0.95} flatShading />
-            </mesh>
+            <Block position={[0, 9, 0]} args={[52, 18, 40]} color={shell} roughness={0.95} />
             {[
               [0, 2, 27, 58, 4, 4],
               [0, 2, -27, 58, 4, 4],
               [-30, 2, 0, 4, 4, 50],
               [30, 2, 0, 4, 4, 50],
             ].map(([x, y, z, w, h, d], index) => (
-              <mesh key={index} castShadow position={[x, y + 2, z]}>
-                <boxGeometry args={[w, h, d]} />
-                <meshStandardMaterial color="#2a3444" roughness={0.95} flatShading />
-              </mesh>
+              <Block key={index} position={[x, y + 2, z]} args={[w, h, d]} color="#3f4a58" edges={false} />
             ))}
             <group position={[34, 0, -14]}>
               <mesh castShadow position={[0, 20, 0]}>
-                <cylinderGeometry args={[5, 6, 40, 8]} />
-                <meshStandardMaterial color="#3a4759" roughness={0.9} flatShading />
+                <cylinderGeometry args={[5.4, 6.4, 40, 8]} />
+                <meshStandardMaterial color="#526072" roughness={0.9} flatShading />
               </mesh>
-              <mesh position={[0, 42, 0]}>
-                <boxGeometry args={[12, 4, 12]} />
-                <meshStandardMaterial color="#4b5a70" roughness={0.9} />
-              </mesh>
+              <Block position={[0, 42, 0]} args={[12, 4, 12]} color="#64748b" />
               <mesh position={[0, 45, 0]}>
-                <sphereGeometry args={[1.4, 8, 6]} />
-                <meshStandardMaterial color={theme.danger} emissive={theme.danger} emissiveIntensity={1.4} />
+                <sphereGeometry args={[1.5, 8, 6]} />
+                <meshStandardMaterial color={theme.danger} emissive={theme.danger} emissiveIntensity={1.6} />
               </mesh>
             </group>
-            <WindowBand position={[0, 11, 20.3]} size={[26, 4, 0.4]} color={lit} intensity={intensity * 0.7} />
+            <WindowBand position={[0, 11, 21.2]} size={[26, 4, 0.4]} color={lit} intensity={intensity * 0.8} />
           </>
         );
       case 'office':
         return (
           <>
-            <mesh castShadow receiveShadow position={[0, 7, 0]}>
-              <boxGeometry args={[52, 14, 38]} />
-              <meshStandardMaterial color={mixHex(shell, '#000000', 0.12)} roughness={0.8} flatShading />
-            </mesh>
-            <mesh castShadow position={[-2, 34, -2]}>
-              <boxGeometry args={[34, 44, 26]} />
-              <meshStandardMaterial color={shell} roughness={0.6} metalness={0.15} flatShading />
-            </mesh>
+            <Block position={[0, 7, 0]} args={[52, 14, 38]} color={mixHex(shell, '#000000', 0.12)} />
+            <Block position={[-2, 34, -2]} args={[34, 44, 26]} color={shell} roughness={0.6} metalness={0.12} />
             {[18, 26, 34, 42, 50].map((y) => (
               <group key={y}>
-                <WindowBand position={[0, y, 11.3]} size={[30, 2.6, 0.4]} color={lit} intensity={intensity * 1.3} />
-                <WindowBand position={[15.3, y, 0]} size={[0.4, 2.6, 22]} color={lit} intensity={intensity} />
+                <WindowBand position={[0, y, 12.2]} size={[30, 2.6, 0.4]} color={lit} intensity={intensity * 1.4} />
+                <WindowBand position={[16.2, y, 0]} size={[0.4, 2.6, 22]} color={lit} intensity={intensity} />
               </group>
             ))}
-            <mesh position={[-2, 58, -2]}>
-              <boxGeometry args={[2, 8, 2]} />
-              <meshStandardMaterial color="#4a5c74" roughness={0.8} />
-            </mesh>
+            <Block position={[-2, 58, -2]} args={[2, 8, 2]} color="#64748b" edges={false} />
           </>
         );
       case 'civic':
         return (
           <>
-            <mesh castShadow receiveShadow position={[0, 9, 0]}>
-              <boxGeometry args={[54, 18, 34]} />
-              <meshStandardMaterial color={shell} roughness={0.85} flatShading />
-            </mesh>
+            <Block position={[0, 9, 0]} args={[54, 18, 34]} color={shell} />
             <mesh castShadow position={[0, 20, 0]} rotation={[0, Math.PI / 4, 0]}>
-              <coneGeometry args={[30, 8, 4]} />
-              <meshStandardMaterial color={mixHex(spec.accent, '#000000', 0.4)} roughness={0.85} flatShading />
+              <coneGeometry args={[31, 8, 4]} />
+              <meshStandardMaterial color={mixHex(spec.accent, '#000000', 0.35)} roughness={0.85} flatShading />
             </mesh>
             {[-18, -6, 6, 18].map((x) => (
               <mesh key={x} castShadow position={[x, 6, 20]}>
-                <cylinderGeometry args={[1.8, 1.8, 12, 8]} />
-                <meshStandardMaterial color="#c8d2e0" roughness={0.7} flatShading />
+                <cylinderGeometry args={[1.9, 1.9, 12, 8]} />
+                <meshStandardMaterial color="#cbd5e1" roughness={0.7} flatShading />
               </mesh>
             ))}
-            <mesh castShadow position={[0, 13, 20]}>
-              <boxGeometry args={[44, 1.6, 8]} />
-              <meshStandardMaterial color={mixHex(spec.accent, '#000000', 0.3)} roughness={0.8} />
-            </mesh>
+            <Block position={[0, 13, 20]} args={[44, 1.6, 8]} color={mixHex(spec.accent, '#000000', 0.3)} />
             <group position={[22, 0, -6]}>
               <mesh position={[0, 12, 0]}>
                 <cylinderGeometry args={[0.22, 0.22, 24, 6]} />
-                <meshStandardMaterial color="#8fa3bf" metalness={0.5} roughness={0.4} />
+                <meshStandardMaterial color="#94a3b8" metalness={0.5} roughness={0.4} />
               </mesh>
               <mesh position={[2.4, 23, 0]}>
                 <boxGeometry args={[4.4, 2.4, 0.2]} />
-                <meshStandardMaterial color={theme.success} emissive={theme.success} emissiveIntensity={0.25} />
+                <meshStandardMaterial color={theme.success} emissive={theme.success} emissiveIntensity={0.35} />
               </mesh>
             </group>
-            <WindowBand position={[0, 9, 17.3]} size={[34, 5, 0.4]} color={lit} intensity={intensity * 0.9} />
+            <WindowBand position={[0, 9, 18.2]} size={[34, 5, 0.4]} color={lit} intensity={intensity} />
           </>
         );
       case 'logistics':
         return (
           <>
-            <mesh castShadow receiveShadow position={[0, 9, 0]}>
-              <boxGeometry args={[64, 18, 40]} />
-              <meshStandardMaterial color={shell} roughness={0.9} flatShading />
-            </mesh>
-            <mesh castShadow position={[0, 19, 12]}>
-              <boxGeometry args={[58, 1.4, 16]} />
-              <meshStandardMaterial color={roof} roughness={0.85} flatShading />
-            </mesh>
+            <Block position={[0, 9, 0]} args={[64, 18, 40]} color={shell} />
+            <Block position={[0, 19, 12]} args={[58, 1.4, 16]} color={roof} />
             {[-18, 0, 18].map((x) => (
               <mesh key={x} position={[x, 6.5, 20.2]}>
                 <boxGeometry args={[12, 10, 0.5]} />
-                <meshStandardMaterial color="#050c17" roughness={0.9} />
+                <meshStandardMaterial color="#0b1420" roughness={0.9} />
               </mesh>
             ))}
             {[-20, -6, 8].map((x) => (
-              <mesh key={x} position={[x, 21, -4]}>
-                <boxGeometry args={[6, 1.6, 5]} />
-                <meshStandardMaterial color="#3a4a61" roughness={0.9} />
-              </mesh>
+              <Block key={x} position={[x, 21, -4]} args={[6, 1.6, 5]} color="#526072" edges={false} />
             ))}
             <group position={[-34, 0, 18]}>
               <mesh castShadow position={[0, 10, 0]}>
@@ -294,10 +300,10 @@ export const District = memo(function District({
               </mesh>
               <mesh position={[6, 20, 0]}>
                 <boxGeometry args={[14, 0.8, 0.8]} />
-                <meshStandardMaterial color="#8fa3bf" metalness={0.4} roughness={0.5} />
+                <meshStandardMaterial color="#94a3b8" metalness={0.4} roughness={0.5} />
               </mesh>
             </group>
-            <WindowBand position={[0, 9, 20.3]} size={[40, 4, 0.4]} color={lit} intensity={intensity} />
+            <WindowBand position={[0, 9, 21.2]} size={[40, 4, 0.4]} color={lit} intensity={intensity} />
           </>
         );
       case 'product':
@@ -318,11 +324,11 @@ export const District = memo(function District({
       {/* sidewalk plinth + street edge */}
       <mesh receiveShadow position={[0, 0.35, 0]}>
         <boxGeometry args={[hw * 2 + 16, 0.7, hd * 2 + 16]} />
-        <meshStandardMaterial color="#101b2c" roughness={0.95} />
+        <meshStandardMaterial color="#1e293b" roughness={0.95} />
       </mesh>
       <mesh position={[0, 0.1, hd + 12]}>
         <boxGeometry args={[hw * 2 + 24, 0.2, 8]} />
-        <meshStandardMaterial color="#0a1320" roughness={1} />
+        <meshStandardMaterial color="#182231" roughness={1} />
       </mesh>
       {selected && (
         <mesh position={[0, 0.9, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -332,13 +338,11 @@ export const District = memo(function District({
       )}
       {renderKind()}
 
-      {/* yard cargo when no train is parked */}
-      <group position={[0, 0, hd + 26]}>
-        <mesh receiveShadow position={[0, 0.25, 0]}>
-          <boxGeometry args={[64, 0.5, 26]} />
-          <meshStandardMaterial color="#0b1523" roughness={0.95} />
-        </mesh>
-      </group>
+      {/* yard platform in front of the plot */}
+      <mesh receiveShadow position={[0, 0.25, hd + 26]}>
+        <boxGeometry args={[64, 0.5, 26]} />
+        <meshStandardMaterial color="#1b2738" roughness={0.95} />
+      </mesh>
     </group>
   );
 });
@@ -357,64 +361,49 @@ function ProductTower({
   const lit = mixHex(statusColor, '#ffffff', 0.4);
   return (
     <group>
-      <mesh castShadow receiveShadow position={[0, 7, 0]}>
-        <boxGeometry args={[44, 14, 34]} />
-        <meshStandardMaterial color="#2a3547" roughness={0.95} flatShading />
-      </mesh>
+      <Block position={[0, 7, 0]} args={[44, 14, 34]} color="#475569" />
       {Array.from({ length: clamped }, (_, index) => {
         const width = 34 - index * 0.9;
         const depth = 26 - index * 0.7;
         const y = 14 + index * floorHeight;
         return (
           <group key={index}>
-            <mesh castShadow position={[0, y + floorHeight / 2, 0]}>
-              <boxGeometry args={[width, floorHeight - 0.9, depth]} />
-              <meshStandardMaterial
-                color={index === clamped - 1 ? mixHex('#2c3b50', '#ffffff', 0.08) : '#243349'}
-                roughness={0.75}
-                flatShading
-              />
-            </mesh>
-            <mesh position={[0, y + floorHeight - 0.35, 0]}>
-              <boxGeometry args={[width + 1.6, 0.7, depth + 1.4]} />
-              <meshStandardMaterial color="#5a6d88" roughness={0.7} />
-            </mesh>
+            <Block
+              position={[0, y + floorHeight / 2, 0]}
+              args={[width, floorHeight - 0.9, depth]}
+              color={index === clamped - 1 ? '#475569' : '#334155'}
+            />
+            <Block position={[0, y + floorHeight - 0.35, 0]} args={[width + 1.6, 0.7, depth + 1.4]} color="#64748b" edges={false} />
             <WindowBand
               position={[0, y + floorHeight / 2, depth / 2 + 0.2]}
               size={[width - 6, 2.8, 0.4]}
               color={lit}
-              intensity={1.5}
+              intensity={1.7}
             />
           </group>
         );
       })}
-      {clamped > 0 && (
-        <mesh position={[0, 14 + clamped * floorHeight + 1.2, 0]}>
-          <boxGeometry args={[10, 2.4, 10]} />
-          <meshStandardMaterial color="#4a5c74" roughness={0.7} />
-        </mesh>
-      )}
-      {/* tower crane only while a release is really in flight */}
+      {clamped > 0 && <Block position={[0, 14 + clamped * floorHeight + 1.2, 0]} args={[10, 2.4, 10]} color="#64748b" />}
       {active && (
         <group position={[-34, 0, 14]}>
           <mesh castShadow position={[0, 40, 0]}>
             <boxGeometry args={[2, 80, 2]} />
-            <meshStandardMaterial color="#4f6480" roughness={0.8} flatShading />
+            <meshStandardMaterial color="#64748b" roughness={0.8} flatShading />
           </mesh>
           <mesh position={[14, 79, 0]}>
             <boxGeometry args={[34, 1.4, 1.4]} />
-            <meshStandardMaterial color="#93a7c2" roughness={0.6} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.6} />
           </mesh>
           <mesh position={[-6, 76, 0]}>
             <boxGeometry args={[10, 4, 3]} />
-            <meshStandardMaterial color="#3a4658" roughness={0.8} />
+            <meshStandardMaterial color="#475569" roughness={0.8} />
           </mesh>
         </group>
       )}
       {clamped === 0 && (
         <mesh position={[0, 14.6, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[14, 17, 4]} />
-          <meshBasicMaterial color={active ? theme.warning : '#4a5c74'} transparent opacity={0.8} side={2} />
+          <meshBasicMaterial color={active ? theme.warning : '#64748b'} transparent opacity={0.8} side={2} />
         </mesh>
       )}
     </group>

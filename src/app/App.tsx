@@ -36,14 +36,28 @@ export default function App() {
   const selectExecution = useUiStore((state) => state.selectExecution);
   const selectStage = useUiStore((state) => state.selectStage);
   const mapZoom = useUiStore((state) => state.mapZoom);
+  const setMapZoom = useUiStore((state) => state.setMapZoom);
   const reducedMotion = useReducedMotion();
   const [mobileTab, setMobileTab] = useState<MobileTab>('map');
   const [webglAvailable] = useState(() => supportsWebGL());
+  const debugView = useMemo(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug'),
+    [],
+  );
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
 
   useEffect(() => {
     init();
   }, [init]);
+
+  // Debug captures can request an initial dolly without exposing HUD controls.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('debug')) return;
+    const zoom = Number(params.get('zoom'));
+    if (Number.isFinite(zoom)) setMapZoom(Math.min(2, Math.max(1, zoom)));
+  }, [setMapZoom]);
 
   const scenario = useMemo(() => getScenario(scenarioId), [scenarioId]);
   const bottleneckId = useMemo(() => findBottleneck(workflow, executions), [workflow, executions]);
@@ -126,12 +140,13 @@ export default function App() {
                       </div>
                     }
                   >
-                    <City3D {...mapProps} isActive={viewMode === '3d'} />
+                    <City3D {...mapProps} isActive={viewMode === '3d'} debug={debugView} />
                   </Suspense>
                 </CanvasBoundary>
               </div>
             )}
             {(!webglAvailable || viewMode === '2d') && <RailroadMap {...mapProps} />}
+            {!debugView && (
             <div className="absolute left-3 top-3 z-10 flex rounded-lg border border-slate-700/80 bg-[#071020]/95 p-0.5 text-[10px] font-semibold shadow-lg backdrop-blur">
               {(['3d', '2d'] as const).map((mode) => (
                 <button
@@ -150,17 +165,22 @@ export default function App() {
                 </button>
               ))}
             </div>
-            {!webglAvailable && (
+            )}
+            {!webglAvailable && !debugView && (
               <div className="absolute left-3 top-12 z-10 max-w-[240px] rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[9.5px] text-amber-200">
                 WebGL no disponible: vista 2D
               </div>
             )}
-            <div className="pointer-events-none absolute bottom-11 left-2 z-10 max-w-[52%] rounded border border-slate-700/80 bg-[#050b16]/95 px-2 py-1 text-[9.5px] font-medium leading-tight text-slate-200 shadow-sm backdrop-blur sm:hidden">
-              Toca un distrito
-            </div>
-            <StationInspector />
-            <MapZoomControls />
-            <MapLegend productFloors={towerFloors} />
+            {!debugView && (
+              <>
+                <div className="pointer-events-none absolute bottom-11 left-2 z-10 max-w-[52%] rounded border border-slate-700/80 bg-[#050b16]/95 px-2 py-1 text-[9.5px] font-medium leading-tight text-slate-200 shadow-sm backdrop-blur sm:hidden">
+                  Toca un distrito
+                </div>
+                <StationInspector />
+                <MapZoomControls />
+                <MapLegend productFloors={towerFloors} />
+              </>
+            )}
           </section>
 
           <aside

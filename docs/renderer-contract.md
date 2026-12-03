@@ -196,24 +196,29 @@ Geometry rules:
 `@react-three/fiber` and `@react-three/drei`. It is the default map; the SVG city above remains the
 2D view and the automatic fallback.
 
-- **Scene**: perspective camera (38° fov, ~39° elevation) with damped `OrbitControls` (bounded
-  distance/polar), hemisphere + one shadow-casting directional light (1024 map), ACES tone mapping
-  and fog. `frameloop` pauses when the 2D view is active.
-- **Districts**: procedural low-poly volumes per stage kind (warehouse + gable, factory +
-  sawtooth + chimneys, glazed lab, vault + watchtower, office tower, civic hall with columns,
-  logistics hub with canopy, product tower). Filler blocks and a distant skyline are instanced and
-  non-interactive. Windows are emissive bands driven by real stage activity.
-- **Tracks and trains**: each workflow route becomes a Catmull-Rom curve at rail height; two tube
-  rails plus instanced sleepers, coral dashed recovery routes and switch markers where a district
-  has more than one forward route. Trains are a locomotive (cab, windshield, emissive headlight,
-  bogies, wheels, pantograph) plus 2–4 platform wagons with per-execution container colours,
-  positioned by `CatmullRomCurve3.getPointAt` from the simulation clock.
+- **Scene**: perspective camera (35° fov, 38° elevation, plan fit with a 10% margin and a slightly
+  lowered target so the city fills the frame) with damped `OrbitControls` (bounded
+  distance/polar). Lighting: hemisphere 0.9, key directional 3.2 with a 2048 shadow map
+  (bias −0.0005), a shadowless rim light 1.2, ACES tone mapping at 1.15 exposure, fog #0a1424 and
+  `ContactShadows` (opacity 0.5, blur 2, far 12) to seat everything on the ground. `frameloop`
+  pauses when the 2D view is active.
+- **Districts**: procedural low-poly volumes in mid tones (#334155 / #475569 / #1e3a4a / #44403c)
+  with `Edges` outlines, lighter plinths and per-kind roofs (warehouse + gable, factory + sawtooth
+  + chimneys, glazed lab, vault + watchtower, office tower, civic hall with columns, logistics hub
+  with canopy, product tower). Filler blocks and a distant skyline are instanced and
+  non-interactive. Windows are emissive cyan/amber bands driven by real stage activity.
+- **Tracks and trains**: each workflow route becomes a Catmull-Rom curve at rail height; two
+  metallic tube rails (#64748b, metalness 0.7) plus instanced sleepers on a #182231 ballast,
+  coral dashed recovery routes and switch markers where a district has more than one forward
+  route. Trains are 1.6× scale: a 6×2.4×2.2 locomotive with cab, windshield, emissive headlight,
+  chimney, pantograph, bogies and four 0.55-radius wheels that spin with travel, plus 2–4 platform
+  wagons with per-execution containers, positioned by `getPointAt` from the simulation clock.
 - **Product tower**: `floors = min(14, completed)`, stepped volumes with cornices, emissive bands,
   a roof cap and a crane only while a release is in `deploy`/`production`.
-- **Labels**: `RUN-####` and the `PRODUCT · N RELEASES` / `SITE CLEARED` plate are DOM elements
-  projected from 3D anchors every frame (no React portals), so they stay upright, are cheap and
-  never race unmounts. The same anti-collision rules apply (mid-route only, first two in a dock,
-  selected always).
+- **Labels**: no persistent train ids. `RUN-####` appears only on hover or for the selected train
+  (which always keeps its label); there is a single `PRODUCT · N RELEASES` / `SITE CLEARED` plate.
+  Labels are DOM elements projected from 3D anchors every frame (no React portals), so they stay
+  upright, are cheap and never race unmounts.
 - **Interaction/accessibility**: raycast click on trains/buildings, hover cursor, canvas
   `aria-label`, and a screen-reader list of real buttons for every district and train
   (Enter/Space select). Reduced motion disables damping and decorative lights; trains still move
@@ -223,6 +228,10 @@ Geometry rules:
   path never pays for three.js.
 - **Zoom**: the HUD zoom level maps to a camera dolly around the orbit target (perspective-correct,
   no scene scaling).
+
+`?debug=1` hides the HUD and labels for clean captures; `?debug=1&zoom=1.8` also dollies the
+camera. QA measures the map area's mean luminance (>30/255 required) and near-black share
+(<45% required): 31.5 / 3.6% at 0 releases, 32.3 / 3.7% at five, 30.3 / 1.1% on mobile.
 
 Pure logic lives in `city3d/model.ts` (curve sampling, camera framing, consist colours, train
 placement, floors) and is unit tested without WebGL.

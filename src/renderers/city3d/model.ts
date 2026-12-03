@@ -115,23 +115,24 @@ export function cameraFraming(
   width: number,
   depth: number,
   aspect: number,
-  fovDegrees = 38,
+  fovDegrees = 35,
 ): { position: Vec3Tuple; target: Vec3Tuple; distance: number } {
   const fov = (fovDegrees * Math.PI) / 180;
   const halfWidth = Math.max(120, width / 2);
   const halfDepth = Math.max(120, depth / 2);
-  // Perspective is tilted ~40°, so the ground depth projects shorter; overscan it.
-  const distanceForWidth = halfWidth / (Math.tan(fov / 2) * Math.max(0.6, aspect));
-  const distanceForDepth = (halfDepth * 1.15) / Math.tan(fov / 2);
-  const distance = Math.max(distanceForWidth, distanceForDepth) * 1.0;
-  const elevation = Math.PI / 4.6; // ~39° above the horizon
+  // Fit the plan bounding box with a 10% margin. The tilted camera compresses
+  // ground depth, so the depth term is scaled by the elevation sine.
+  const elevation = (38 * Math.PI) / 180;
+  const distanceForWidth = halfWidth / (Math.tan(fov / 2) * Math.max(0.55, aspect));
+  const distanceForDepth = (halfDepth * Math.sin(elevation)) / Math.tan(fov / 2);
+  const distance = Math.max(distanceForWidth, distanceForDepth) * 1.1;
   return {
     position: {
       x: 0,
       y: Math.sin(elevation) * distance,
       z: Math.cos(elevation) * distance,
     },
-    target: { x: 0, y: 6, z: 0 },
+    target: { x: 0, y: -12, z: 0 },
     distance,
   };
 }

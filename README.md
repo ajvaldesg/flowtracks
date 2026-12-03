@@ -39,8 +39,9 @@ data, providers are adapters and renderers implement a shared contract.
 
 ### 3D city (default renderer)
 
-WebGL low-poly city with an orbitable camera, procedural districts, freight trains and the
-product tower. The `3D / 2D` toggle in the map switches to the SVG city.
+WebGL low-poly city with an orbitable camera, procedural districts, detailed freight trains and
+the product tower. Train ids appear on hover or when selected (never as persistent clutter); the
+`3D / 2D` toggle switches to the SVG city. `?debug=1` hides the HUD for clean captures.
 
 ![FlowTracks 3D city](docs/screenshots/city3d-desktop-0.png)
 

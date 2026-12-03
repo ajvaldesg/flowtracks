@@ -73,8 +73,11 @@ describe('city 3D model', () => {
     const framing = cameraFraming(900, 500, 1.6);
     expect(framing.distance).toBeGreaterThan(300);
     expect(framing.position.y).toBeGreaterThan(framing.position.z * 0.5);
-    expect(framing.position.y / framing.position.z).toBeCloseTo(Math.tan(Math.PI / 4.6), 4);
-    expect(framing.target).toEqual({ x: 0, y: 6, z: 0 });
+    expect(framing.position.y / framing.position.z).toBeCloseTo(
+      Math.tan((38 * Math.PI) / 180),
+      4,
+    );
+    expect(framing.target).toEqual({ x: 0, y: -12, z: 0 });
     // Closer frames for narrow panels keep the city visible.
     expect(cameraFraming(900, 500, 1.6).distance).toBeGreaterThan(
       cameraFraming(400, 300, 0.6).distance * 0.5,
