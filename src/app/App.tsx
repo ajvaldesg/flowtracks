@@ -24,6 +24,7 @@ import { findBottleneck } from '../utils/metrics';
 type MobileTab = 'map' | 'activity';
 
 const City3D = lazy(() => import('../renderers/city3d/City3D'));
+const TrainStudio = lazy(() => import('../renderers/city3d/TrainStudio'));
 
 export default function App() {
   useSimulationDriver();
@@ -42,6 +43,18 @@ export default function App() {
   const [webglAvailable] = useState(() => supportsWebGL());
   const debugView = useMemo(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug'),
+    [],
+  );
+  const debugTrain = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('debug') === 'train',
+    [],
+  );
+  const shadowsEnabled = useMemo(
+    () =>
+      typeof window === 'undefined' ||
+      new URLSearchParams(window.location.search).get('shadows') !== '0',
     [],
   );
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
@@ -75,6 +88,14 @@ export default function App() {
     viewScale: mapZoom,
     reducedMotion,
   };
+
+  if (debugTrain) {
+    return (
+      <Suspense fallback={<div className="h-screen w-screen bg-[#0b1220]" />}>
+        <TrainStudio />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#04080f] text-slate-200">
@@ -140,7 +161,7 @@ export default function App() {
                       </div>
                     }
                   >
-                    <City3D {...mapProps} isActive={viewMode === '3d'} debug={debugView} />
+                    <City3D {...mapProps} isActive={viewMode === '3d'} debug={debugView} shadows={shadowsEnabled} />
                   </Suspense>
                 </CanvasBoundary>
               </div>

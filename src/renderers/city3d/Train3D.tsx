@@ -1,14 +1,38 @@
 import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Edges } from '@react-three/drei';
-import type { Group } from 'three';
-import { Vector3 } from 'three';
+import { CanvasTexture, RepeatWrapping, Vector3, type Group } from 'three';
 import { executionStatusMeta, theme } from '../../config/theme';
 import { containerColor, trainConsist, type TrainPlacement3D } from './model';
 
-const DARK = '#0b1420';
-const METAL = '#334155';
+const DARK = '#111827';
+const METAL = '#64748b';
 const EDGE = '#93a7c2';
+const BODY = '#7c6f5a';
+
+let corrugationTexture: CanvasTexture | null = null;
+function getCorrugation(): CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  if (corrugationTexture) return corrugationTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, 64, 64);
+  for (let x = 0; x < 64; x += 8) {
+    context.fillStyle = '#c3ccd8';
+    context.fillRect(x, 0, 3, 64);
+    context.fillStyle = '#e8edf4';
+    context.fillRect(x + 4, 0, 1, 64);
+  }
+  corrugationTexture = new CanvasTexture(canvas);
+  corrugationTexture.wrapS = RepeatWrapping;
+  corrugationTexture.wrapT = RepeatWrapping;
+  corrugationTexture.repeat.set(1, 1);
+  return corrugationTexture;
+}
 
 interface TrainProps {
   placement: TrainPlacement3D;
@@ -18,9 +42,10 @@ interface TrainProps {
 }
 
 /**
- * Low-poly freight train at 1.6× scene scale. The locomotive has a cab,
- * chimney, headlight, bogies and four visible wheels that spin with travel;
- * wagons carry containers coloured per execution.
+ * Low-poly freight train (1.6×). The locomotive is a long, low 8×3×3 profile:
+ * sloped nose, raised rear cab with windows, exhaust stack, twin headlights,
+ * couplers, bogies and four big wheels (r = 0.7) visible under the chassis.
+ * Platform wagons carry corrugated containers with door panels.
  */
 export const Train3D = memo(function Train3D({ placement, selected, onSelect, onHover }: TrainProps) {
   const { execution, position, heading } = placement;
@@ -30,6 +55,7 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
   const wheelRefs = useRef<(Group | null)[]>([]);
   const last = useRef(new Vector3());
   const spin = useRef(0);
+  const corrugation = getCorrugation();
 
   useFrame(() => {
     const group = groupRef.current;
@@ -38,9 +64,8 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
     const lastPoint = last.current;
     if (lastPoint.lengthSq() > 0) {
       const distance = Math.hypot(current.x - lastPoint.x, current.z - lastPoint.z);
-      // Ignore dock/respawn jumps.
       if (distance > 0.0001 && distance < 6) {
-        spin.current += distance / (0.55 * 1.6);
+        spin.current += distance / (0.7 * 1.6);
         for (const wheel of wheelRefs.current) {
           if (wheel) wheel.rotation.z = spin.current;
         }
@@ -48,6 +73,26 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
     }
     lastPoint.copy(current);
   });
+
+  const bodyColor = mixTone(meta.color, BODY);
+  const wheel = (x: number, z: number, radius: number, key: string, index: number) => (
+    <group
+      key={key}
+      position={[x, radius, z]}
+      ref={(node) => {
+        wheelRefs.current[index] = node;
+      }}
+    >
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[radius, radius, 0.34, 14]} />
+        <meshStandardMaterial color="#1f2937" roughness={0.6} metalness={0.35} />
+      </mesh>
+      <mesh position={[0, 0, z > 0 ? 0.19 : -0.19]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[radius * 0.42, radius * 0.42, 0.06, 8]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
+      </mesh>
+    </group>
+  );
 
   return (
     <group
@@ -70,124 +115,157 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
       }}
     >
       {selected && (
-        <mesh position={[0, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[4.4, 5.2, 24]} />
+        <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[4.6, 5.4, 24]} />
           <meshBasicMaterial color={meta.color} transparent opacity={0.9} side={2} />
         </mesh>
       )}
 
-      {/* locomotive: body 6 × 2.4 × 2.2 with cab, chimney and headlight */}
-      <group position={[0, 0, 0]}>
-        <mesh castShadow position={[0, 1.75, 0]}>
-          <boxGeometry args={[6, 2.2, 2.4]} />
-          <meshStandardMaterial color={meta.color} roughness={0.5} metalness={0.25} flatShading />
+      {/* ---------------- locomotive: 8 long, 3 tall, 3 wide ---------------- */}
+      <group>
+        <mesh castShadow position={[0, 3, 0]}>
+          <boxGeometry args={[8, 3, 3]} />
+          <meshStandardMaterial color={bodyColor} roughness={0.55} metalness={0.12} flatShading />
           <Edges scale={1.002} color={EDGE} threshold={20} />
         </mesh>
-        <mesh castShadow position={[1.7, 3.1, 0]}>
-          <boxGeometry args={[2.2, 1.6, 2.3]} />
-          <meshStandardMaterial color={meta.color} roughness={0.45} metalness={0.2} flatShading />
+        {/* sloped nose */}
+        <mesh castShadow position={[3.5, 4.2, 0]} rotation={[0, 0, -0.32]}>
+          <boxGeometry args={[2.4, 1.1, 2.9]} />
+          <meshStandardMaterial color={bodyColor} roughness={0.5} metalness={0.15} flatShading />
+        </mesh>
+        {/* raised cab at the rear with windows */}
+        <mesh castShadow position={[-2.9, 5.4, 0]}>
+          <boxGeometry args={[2.6, 2.1, 2.9]} />
+          <meshStandardMaterial color={bodyColor} roughness={0.5} metalness={0.12} flatShading />
           <Edges scale={1.002} color={EDGE} threshold={20} />
         </mesh>
-        {/* windshield + side glass */}
-        <mesh position={[2.82, 3.2, 0]}>
-          <boxGeometry args={[0.12, 1, 1.9]} />
-          <meshStandardMaterial color="#0b1626" roughness={0.12} metalness={0.5} emissive="#1b3550" emissiveIntensity={0.35} />
+        <mesh position={[-1.58, 5.6, 0]}>
+          <boxGeometry args={[0.1, 0.9, 2.2]} />
+          <meshStandardMaterial color="#0b1626" roughness={0.15} metalness={0.5} emissive="#22405e" emissiveIntensity={0.5} />
         </mesh>
-        <mesh position={[1.7, 3.15, 1.18]}>
-          <boxGeometry args={[1.5, 0.7, 0.08]} />
-          <meshStandardMaterial color="#0b1626" roughness={0.15} metalness={0.4} />
-        </mesh>
-        {/* headlight */}
-        <mesh position={[3.06, 1.8, 0]}>
-          <boxGeometry args={[0.16, 0.5, 0.7]} />
-          <meshStandardMaterial color="#fff6d8" emissive="#ffe9a8" emissiveIntensity={2.2} />
-        </mesh>
-        {/* chimney + roof gear */}
-        <mesh position={[-1.5, 3.1, 0]}>
-          <cylinderGeometry args={[0.22, 0.28, 0.9, 8]} />
+        {[-1.1, 1.1].map((z) => (
+          <mesh key={z} position={[-2.9, 5.6, z * 1.34]}>
+            <boxGeometry args={[1.4, 0.8, 0.08]} />
+            <meshStandardMaterial color="#0b1626" roughness={0.15} metalness={0.5} emissive="#22405e" emissiveIntensity={0.4} />
+          </mesh>
+        ))}
+        {/* exhaust stack + roof gear */}
+        <mesh position={[1.2, 4.85, 0]}>
+          <cylinderGeometry args={[0.24, 0.32, 0.9, 8]} />
           <meshStandardMaterial color="#1f2937" roughness={0.8} />
         </mesh>
-        <mesh position={[-2.2, 3, 0]}>
-          <boxGeometry args={[1.6, 0.3, 1.9]} />
-          <meshStandardMaterial color={METAL} roughness={0.7} flatShading />
+        <mesh position={[0.4, 4.62, 0]}>
+          <boxGeometry args={[2.6, 0.30, 1.8]} />
+          <meshStandardMaterial color={METAL} roughness={0.6} metalness={0.2} flatShading />
         </mesh>
-        {/* pantograph */}
-        <mesh position={[-0.6, 4.1, 0]} rotation={[0, 0, 0.5]}>
-          <boxGeometry args={[0.12, 1.4, 0.12]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.6} roughness={0.4} />
-        </mesh>
-        <mesh position={[-1.2, 4.7, 0]} rotation={[0, 0, -0.5]}>
-          <boxGeometry args={[0.12, 1.4, 0.12]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.6} roughness={0.4} />
-        </mesh>
-        <mesh position={[-0.9, 5.35, 0]}>
-          <boxGeometry args={[1.4, 0.1, 1.8]} />
-          <meshStandardMaterial color="#cbd5e1" metalness={0.5} roughness={0.4} />
-        </mesh>
+        {/* twin headlights */}
+        {[-0.85, 0.85].map((z) => (
+          <mesh key={z} position={[4.05, 2.35, z]}>
+            <boxGeometry args={[0.18, 0.42, 0.42]} />
+            <meshStandardMaterial color="#fff8dc" emissive="#ffe9a8" emissiveIntensity={2.4} />
+          </mesh>
+        ))}
+        {/* couplers */}
+        {[-4.35, 4.35].map((x) => (
+          <mesh key={x} position={[x, 1.9, 0]}>
+            <boxGeometry args={[0.7, 0.35, 0.6]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.6} roughness={0.4} />
+          </mesh>
+        ))}
+        {/* bogies */}
+        {[-2.0, 2.0].map((x) => (
+          <mesh key={x} position={[x, 1.32, 0]}>
+            <boxGeometry args={[2.7, 0.45, 2.2]} />
+            <meshStandardMaterial color={DARK} roughness={0.9} />
+          </mesh>
+        ))}
+        {[0, 1].map((index) =>
+          wheel(index === 0 ? -2.0 : 2.0, -1.28, 0.7, `lw-${index}-a`, index * 2),
+        )}
+        {[0, 1].map((index) =>
+          wheel(index === 0 ? -2.0 : 2.0, 1.28, 0.7, `lw-${index}-b`, index * 2 + 1),
+        )}
       </group>
 
-      {/* bogies + four wheels (r = 0.55) */}
-      {[
-        [-1.55, -1.05],
-        [-1.55, 1.05],
-        [1.55, -1.05],
-        [1.55, 1.05],
-      ].map(([x, z], index) => (
-        <group key={index} position={[x!, 0.62, z!]}>
-          {index < 2 && (
-            <mesh position={[0, 0.1, 1.05]}>
-              <boxGeometry args={[1.9, 0.42, 1.9]} />
-              <meshStandardMaterial color={DARK} roughness={0.9} />
-            </mesh>
-          )}
-          <group
-            ref={(node) => {
-              wheelRefs.current[index] = node;
-            }}
-          >
-            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.55, 0.55, 0.28, 12]} />
-              <meshStandardMaterial color="#1f2937" roughness={0.7} metalness={0.35} />
-            </mesh>
-            <mesh position={[0, 0, z! > 0 ? 0.16 : -0.16]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.24, 0.24, 0.06, 8]} />
-              <meshStandardMaterial color="#94a3b8" metalness={0.6} roughness={0.35} />
-            </mesh>
-          </group>
-        </group>
-      ))}
-
-      {/* platform wagons with containers */}
+      {/* ---------------- wagons ---------------- */}
       {Array.from({ length: cars }, (_, index) => {
-        const offset = -5.4 - index * 5.6;
+        const offset = -5.6 - index * 6.6;
         return (
           <group key={index} position={[offset, 0, 0]}>
-            <mesh castShadow position={[0, 0.85, 0]}>
-              <boxGeometry args={[5, 0.5, 2.2]} />
-              <meshStandardMaterial color="#334155" roughness={0.8} metalness={0.2} flatShading />
+            <mesh castShadow position={[0, 1.8, 0]}>
+              <boxGeometry args={[6, 0.5, 2.6]} />
+              <meshStandardMaterial color="#475569" roughness={0.7} metalness={0.15} flatShading />
               <Edges scale={1.002} color={EDGE} threshold={20} />
             </mesh>
-            <mesh castShadow position={[0, 2.15, 0]}>
-              <boxGeometry args={[4.2, 1.9, 1.9]} />
-              <meshStandardMaterial color={containers[index]} roughness={0.72} metalness={0.08} flatShading />
+            {/* corrugated container */}
+            <mesh castShadow position={[0, 3.2, 0]}>
+              <boxGeometry args={[5.2, 2.4, 2.2]} />
+              <meshStandardMaterial
+                map={corrugation}
+                color={containers[index]}
+                roughness={0.55}
+                metalness={0.1}
+                flatShading
+              />
               <Edges scale={1.002} color={EDGE} threshold={20} />
             </mesh>
-            <mesh position={[0, 3.15, 0]}>
-              <boxGeometry args={[4, 0.12, 1.7]} />
-              <meshStandardMaterial color="#1f2937" roughness={0.9} />
+            {/* door panel with latches */}
+            <mesh position={[2.62, 3.2, 0]}>
+              <boxGeometry args={[0.07, 2.1, 1.9]} />
+              <meshStandardMaterial color={mixTone(containers[index] ?? '#94a3b8', '#ffffff')} roughness={0.5} metalness={0.15} />
             </mesh>
-            {[-0.8, 0.8].map((z) => (
-              <mesh key={z} position={[0, 0.5, z]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.38, 0.38, 0.22, 8]} />
-                <meshStandardMaterial color="#1f2937" roughness={0.9} />
+            {[-0.55, 0.55].map((z) => (
+              <mesh key={z} position={[2.67, 3.2, z]}>
+                <boxGeometry args={[0.05, 1.7, 0.07]} />
+                <meshStandardMaterial color="#e2e8f0" metalness={0.5} roughness={0.4} />
               </mesh>
             ))}
+            {/* wagon wheels */}
+            {[0, 1].map((wheelIndex) =>
+              wheel(
+                wheelIndex === 0 ? -1.8 : 1.8,
+                -1.05,
+                0.45,
+                `ww-${index}-${wheelIndex}`,
+                4 + index * 2 + wheelIndex,
+              ),
+            )}
+            {[0, 1].map((wheelIndex) =>
+              wheel(
+                wheelIndex === 0 ? -1.8 : 1.8,
+                1.05,
+                0.45,
+                `ww2-${index}-${wheelIndex}`,
+                40 + index * 2 + wheelIndex,
+              ),
+            )}
+            {index > 0 && (
+              <mesh position={[3.35, 1.9, 0]}>
+                <boxGeometry args={[0.7, 0.3, 0.55]} />
+                <meshStandardMaterial color="#94a3b8" metalness={0.6} roughness={0.4} />
+              </mesh>
+            )}
           </group>
         );
       })}
     </group>
   );
 });
+
+function mixTone(color: string, tint: string): string {
+  const parse = (hex: string) => {
+    const value = hex.replace('#', '');
+    return [
+      Number.parseInt(value.slice(0, 2), 16),
+      Number.parseInt(value.slice(2, 4), 16),
+      Number.parseInt(value.slice(4, 6), 16),
+    ];
+  };
+  const [r, g, b] = parse(color);
+  const [r2, g2, b2] = parse(tint);
+  const mix = (a: number, c: number) => Math.round(a * 0.65 + c * 0.35).toString(16).padStart(2, '0');
+  return `#${mix(r, r2)}${mix(g, g2)}${mix(b, b2)}`;
+}
 
 /** Parked containers + a small yard crane for empty docks. */
 export const YardCargo = memo(function YardCargo({
@@ -203,7 +281,7 @@ export const YardCargo = memo(function YardCargo({
       {colors.map((color, index) => (
         <mesh key={index} castShadow position={[(index - 1) * 7.2, 1.4 + (index % 2) * 2.6, (index % 2) * 2]}>
           <boxGeometry args={[5.6, 2.8, 3.1]} />
-          <meshStandardMaterial color={color} roughness={0.8} flatShading />
+          <meshStandardMaterial color={color} roughness={0.7} metalness={0.1} flatShading />
           <Edges scale={1.002} color={EDGE} threshold={20} />
         </mesh>
       ))}

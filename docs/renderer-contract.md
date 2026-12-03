@@ -198,21 +198,25 @@ Geometry rules:
 
 - **Scene**: perspective camera (35° fov, 38° elevation, plan fit with a 10% margin and a slightly
   lowered target so the city fills the frame) with damped `OrbitControls` (bounded
-  distance/polar). Lighting: hemisphere 0.9, key directional 3.2 with a 2048 shadow map
-  (bias −0.0005), a shadowless rim light 1.2, ACES tone mapping at 1.15 exposure, fog #0a1424 and
-  `ContactShadows` (opacity 0.5, blur 2, far 12) to seat everything on the ground. `frameloop`
-  pauses when the 2D view is active.
-- **Districts**: procedural low-poly volumes in mid tones (#334155 / #475569 / #1e3a4a / #44403c)
-  with `Edges` outlines, lighter plinths and per-kind roofs (warehouse + gable, factory + sawtooth
+  distance/polar). Lighting: PMREM `RoomEnvironment` IBL (no external assets), key directional 3.5
+  with a 2048 shadow map (camera ±620, bias −0.0001, normalBias 0.5), fill 1.2, rim 1.5, a soft
+  hemisphere bounce, ACES tone mapping at 1.25 exposure, fog #0d1a2c and `ContactShadows`
+  (opacity 0.5, blur 2, far 12). `frameloop` pauses when the 2D view is active; `?shadows=0`
+  disables cast shadows for the pixel-diff check.
+- **Districts**: procedural low-poly volumes in mid-high tones (#64748b / #94a3b8 / #475569 /
+  #7c6f5a), roughness 0.55 / metalness 0.1, `Edges` outlines, fake AO ellipses, contrasted plinths
+  (#334155) and per-kind roofs (warehouse + gable, factory + sawtooth
   + chimneys, glazed lab, vault + watchtower, office tower, civic hall with columns, logistics hub
   with canopy, product tower). Filler blocks and a distant skyline are instanced and
   non-interactive. Windows are emissive cyan/amber bands driven by real stage activity.
 - **Tracks and trains**: each workflow route becomes a Catmull-Rom curve at rail height; two
   metallic tube rails (#64748b, metalness 0.7) plus instanced sleepers on a #182231 ballast,
   coral dashed recovery routes and switch markers where a district has more than one forward
-  route. Trains are 1.6× scale: a 6×2.4×2.2 locomotive with cab, windshield, emissive headlight,
-  chimney, pantograph, bogies and four 0.55-radius wheels that spin with travel, plus 2–4 platform
-  wagons with per-execution containers, positioned by `getPointAt` from the simulation clock.
+  route. Trains are 1.6× scale: a long, low 8×3×3 locomotive (sloped nose, raised rear cab with
+  windows, exhaust stack, twin headlights, couplers, bogies) with four 0.7-radius wheels visible
+  under the raised chassis and spinning with travel, plus 2–4 6×2.6 platform wagons carrying
+  corrugated containers with door panels in per-execution colours, positioned by `getPointAt` from
+  the simulation clock.
 - **Product tower**: `floors = min(14, completed)`, stepped volumes with cornices, emissive bands,
   a roof cap and a crane only while a release is in `deploy`/`production`.
 - **Labels**: no persistent train ids. `RUN-####` appears only on hover or for the selected train
@@ -230,8 +234,12 @@ Geometry rules:
   no scene scaling).
 
 `?debug=1` hides the HUD and labels for clean captures; `?debug=1&zoom=1.8` also dollies the
-camera. QA measures the map area's mean luminance (>30/255 required) and near-black share
-(<45% required): 31.5 / 3.6% at 0 releases, 32.3 / 3.7% at five, 30.3 / 1.1% on mobile.
+camera; `?debug=train` opens a standalone train studio (neutral background, IBL, close
+three-quarter camera, straight rail). QA measures the map area's mean luminance (45–70 required)
+and near-black share (<25%): 54.5 / 0.75% at 0 releases, 55.3 / 0.7% at five, 50.2 / 1.5% on
+mobile. Building/background contrast is 5.3:1 (WCAG relative luminance, p99 vs median). Shadows
+are verified by a pixel diff between `?shadows=0` and the default: mean |Δ| 0.66, max 175, 1.95%
+of pixels > 8 levels.
 
 Pure logic lives in `city3d/model.ts` (curve sampling, camera framing, consist colours, train
 placement, floors) and is unit tested without WebGL.

@@ -1,6 +1,7 @@
 import { Suspense, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { ContactShadows, Instance, Instances, OrbitControls } from '@react-three/drei';
+import { StudioEnvironment } from './Environment';
 import { useFrame } from '@react-three/fiber';
 import { ACESFilmicToneMapping, CanvasTexture, RepeatWrapping, Vector3 } from 'three';
 import { theme } from '../../config/theme';
@@ -40,12 +41,12 @@ function useGridTexture(): CanvasTexture | null {
     canvas.height = 256;
     const context = canvas.getContext('2d');
     if (!context) return;
-    context.fillStyle = '#131f31';
+    context.fillStyle = '#1b2a41';
     context.fillRect(0, 0, 256, 256);
-    context.strokeStyle = '#22334a';
+    context.strokeStyle = '#2b3d59';
     context.lineWidth = 2;
     context.strokeRect(0, 0, 256, 256);
-    context.strokeStyle = '#1d2c40';
+    context.strokeStyle = '#24344c';
     context.lineWidth = 1;
     for (let step = 32; step < 256; step += 32) {
       context.beginPath();
@@ -69,12 +70,13 @@ function useGridTexture(): CanvasTexture | null {
 function Lights({ reducedMotion }: { reducedMotion?: boolean }) {
   return (
     <>
-      <hemisphereLight args={['#7fa2c8', '#0a1424', 0.9]} />
+      <StudioEnvironment intensity={0.12} />
+      <hemisphereLight args={['#a8c4e0', '#1b2a41', 0.2]} />
       <directionalLight
         castShadow
-        position={[380, 520, 300]}
-        intensity={3.2}
-        color="#e6f0ff"
+        position={[520, 360, 300]}
+        intensity={3.5}
+        color="#eaf2ff"
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
         shadow-camera-left={-620}
@@ -82,13 +84,13 @@ function Lights({ reducedMotion }: { reducedMotion?: boolean }) {
         shadow-camera-top={620}
         shadow-camera-bottom={-620}
         shadow-camera-near={10}
-        shadow-camera-far={1600}
-        shadow-bias={-0.0005}
+        shadow-camera-far={1800}
+        shadow-bias={-0.0001}
         shadow-normalBias={0.5}
       />
-      <directionalLight position={[-320, 260, -260]} intensity={1.2} color="#6f93b8" />
-      <ambientLight intensity={0.12} />
-      {!reducedMotion && <pointLight position={[0, 180, 120]} intensity={0.25} color="#22d3ee" />}
+      <directionalLight position={[-300, 220, 220]} intensity={1.2} color="#b7c8e0" />
+      <directionalLight position={[0, 240, -320]} intensity={1.5} color="#8fb4dd" />
+      {!reducedMotion && <pointLight position={[0, 180, 120]} intensity={0.2} color="#22d3ee" />}
     </>
   );
 }
@@ -99,12 +101,12 @@ const Ground = memo(function Ground({ model }: { model: City3DModel }) {
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[2600, 2600]} />
-        <meshStandardMaterial map={texture} color="#ffffff" roughness={0.95} metalness={0} />
+        <meshStandardMaterial map={texture} color="#ffffff" roughness={0.9} metalness={0.02} />
       </mesh>
       {[-1, 1].map((side) => (
         <mesh key={side} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, side * 250]}>
           <planeGeometry args={[1200, 16]} />
-          <meshStandardMaterial color="#1a2739" roughness={1} />
+          <meshStandardMaterial color="#233450" roughness={0.95} />
         </mesh>
       ))}
       <mesh
@@ -112,7 +114,7 @@ const Ground = memo(function Ground({ model }: { model: City3DModel }) {
         position={[CITY_PLAZA.x - model.offset.x, 0.08, CITY_PLAZA.y - model.offset.z]}
       >
         <planeGeometry args={[CITY_PLAZA.halfWidth * 2, CITY_PLAZA.halfDepth * 2]} />
-        <meshStandardMaterial color="#22334a" roughness={0.9} />
+        <meshStandardMaterial color="#2b3d59" roughness={0.85} />
       </mesh>
       <mesh castShadow position={[CITY_PLAZA.x - model.offset.x, 9, CITY_PLAZA.y - model.offset.z]}>
         <boxGeometry args={[4, 18, 4]} />
@@ -325,6 +327,7 @@ function Scene({
   placements,
   floors,
   active,
+  shadows,
   onHoverTrain,
 }: {
   model: City3DModel;
@@ -332,6 +335,7 @@ function Scene({
   placements: ReturnType<typeof trainPlacements>;
   floors: number;
   active: boolean;
+  shadows: boolean;
   onHoverTrain: (id?: string) => void;
 }) {
   const { workflow, executions, selectedExecutionId, onExecutionSelect, onNodeSelect, reducedMotion } = props;
@@ -364,15 +368,17 @@ function Scene({
     return (
       <>
         <Ground model={model} />
-        <ContactShadows
-          position={[0, 0.03, 0]}
-          opacity={0.5}
-          blur={2}
-          far={12}
-          scale={1300}
-          resolution={256}
-          color="#000000"
-        />
+        {shadows && (
+          <ContactShadows
+            position={[0, 0.03, 0]}
+            opacity={0.5}
+            blur={2}
+            far={12}
+            scale={1300}
+            resolution={256}
+            color="#000000"
+          />
+        )}
         <Fillers model={model} />
         {model.routes.map((route) => {
           const activeRoute = executions.some(
@@ -424,6 +430,14 @@ function Scene({
               onSelect={onExecutionSelect}
               onHover={onHoverTrain}
             />
+            <mesh
+              position={[placement.position.x, 0.04, placement.position.z]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              scale={[7.5, 3.4, 1]}
+            >
+              <circleGeometry args={[1, 20]} />
+              <meshBasicMaterial color="#000000" transparent opacity={0.3} />
+            </mesh>
           </group>
         );
       })}
@@ -450,7 +464,7 @@ function statusColor(status: string): string {
   }
 }
 
-export default function City3D(props: WorkflowRendererProps & { isActive?: boolean; debug?: boolean }) {
+export default function City3D(props: WorkflowRendererProps & { isActive?: boolean; debug?: boolean; shadows?: boolean }) {
   const {
     workflow,
     executions,
@@ -461,6 +475,7 @@ export default function City3D(props: WorkflowRendererProps & { isActive?: boole
     selectedExecutionId,
     isActive = true,
     debug = false,
+    shadows = true,
   } = props;
   const [hoveredTrain, setHoveredTrain] = useState<string | undefined>(undefined);
   const model = useMemo(() => buildCity3DModel(workflow), [workflow]);
@@ -481,7 +496,7 @@ export default function City3D(props: WorkflowRendererProps & { isActive?: boole
         aria-label={`${workflow.name} 3D city map with ${executions.length} visible executions`}
       >
         <Canvas
-          shadows
+          shadows={shadows}
           frameloop={isActive ? 'always' : 'never'}
           dpr={[1, 1.75]}
           camera={{
@@ -493,11 +508,11 @@ export default function City3D(props: WorkflowRendererProps & { isActive?: boole
           gl={{ antialias: true, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
             gl.toneMapping = ACESFilmicToneMapping;
-            gl.toneMappingExposure = 1.15;
+            gl.toneMappingExposure = 1.25;
           }}
         >
-          <color attach="background" args={['#070d18']} />
-          <fog attach="fog" args={['#0a1424', 1250, 3000]} />
+          <color attach="background" args={['#0b1626']} />
+          <fog attach="fog" args={['#0d1a2c', 1400, 3200]} />
           <ambientLight intensity={0.35} />
           <Suspense fallback={null}>
             <Scene
@@ -506,6 +521,7 @@ export default function City3D(props: WorkflowRendererProps & { isActive?: boole
               placements={placements}
               floors={floors}
               active={active}
+              shadows={shadows}
               onHoverTrain={setHoveredTrain}
             />
             <LabelProjector

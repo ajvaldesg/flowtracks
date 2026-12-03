@@ -118,10 +118,11 @@ stays as the 2D view and fallback.
 
 - The 3D module is loaded with `React.lazy`; `supportsWebGL()` gates the default and a
   `CanvasBoundary` swaps in the SVG map if a context fails. The 2D path never downloads three.js.
-- Geometry is procedural and memoised: districts per kind in mid-tone palettes with `Edges`
-  outlines, instanced sleepers/fillers/skyline, one shadow-casting key light (2048) plus a
-  shadowless rim, `ContactShadows` for grounding, ACES tone mapping and fog. A quality pass
-  raised the map's mean luminance from ~15 to ~31/255 with <4% near-black pixels.
+- Geometry is procedural and memoised: districts per kind in mid-high palettes with `Edges`
+  outlines, instanced sleepers/fillers/skyline, PMREM `RoomEnvironment` IBL, a 3.5 key light with
+  a 2048 shadow map, fill/rim lights, `ContactShadows`, ACES tone mapping and fog. The quality
+  pass raised the map's mean luminance from ~15 to 54–55/255 with <1% near-black pixels and a
+  5.3:1 building/background contrast.
 - Routes become `CatmullRomCurve3` at rail height; trains are placed with `getPointAt`/`getTangent`
   from the simulation clock, so pause/speed/replay behave exactly like the 2D renderer.
 - Labels (`RUN-####`, product plate) are DOM nodes positioned by projecting 3D anchors in a

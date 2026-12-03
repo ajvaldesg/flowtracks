@@ -19,15 +19,15 @@ interface DistrictProps {
 
 /** Mid-tone base colours per district (no navy silhouettes on black). */
 const KIND_BASE: Record<string, string> = {
-  warehouse: '#44403c',
-  studio: '#475569',
-  factory: '#334155',
-  lab: '#1e3a4a',
-  vault: '#44403c',
-  office: '#334155',
-  civic: '#475569',
-  logistics: '#1e3a4a',
-  product: '#334155',
+  warehouse: '#7c6f5a',
+  studio: '#64748b',
+  factory: '#475569',
+  lab: '#64748b',
+  vault: '#475569',
+  office: '#64748b',
+  civic: '#94a3b8',
+  logistics: '#475569',
+  product: '#64748b',
 };
 
 const STEEL = '#475569';
@@ -53,8 +53,8 @@ function Block({
   color,
   rotation,
   edges = true,
-  roughness = 0.82,
-  metalness = 0.05,
+  roughness = 0.55,
+  metalness = 0.1,
   emissive,
   emissiveIntensity = 0,
   shadow = true,
@@ -111,7 +111,7 @@ export const District = memo(function District({
   onSelect,
 }: DistrictProps) {
   const spec = buildingSpec(station.kind);
-  const base = mixHex(KIND_BASE[station.kind] ?? '#334155', spec.accent, 0.1);
+  const base = mixHex(KIND_BASE[station.kind] ?? '#64748b', spec.accent, 0.12);
   const shell = activity > 0.1 ? mixHex(base, '#ffffff', 0.06) : base;
   const roof = mixHex(shell, '#ffffff', 0.14);
   const lit = mixHex(statusColor, '#ffffff', 0.3);
@@ -321,14 +321,18 @@ export const District = memo(function District({
       }}
       {...over}
     >
-      {/* sidewalk plinth + street edge */}
+      {/* fake AO + sidewalk plinth + street edge */}
+      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[hw * 1.45, hd * 1.45, 1]}>
+        <circleGeometry args={[1, 24]} />
+        <meshBasicMaterial color="#000000" transparent opacity={0.32} />
+      </mesh>
       <mesh receiveShadow position={[0, 0.35, 0]}>
         <boxGeometry args={[hw * 2 + 16, 0.7, hd * 2 + 16]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.95} />
+        <meshStandardMaterial color="#334155" roughness={0.85} />
       </mesh>
       <mesh position={[0, 0.1, hd + 12]}>
         <boxGeometry args={[hw * 2 + 24, 0.2, 8]} />
-        <meshStandardMaterial color="#182231" roughness={1} />
+        <meshStandardMaterial color="#1b2738" roughness={1} />
       </mesh>
       {selected && (
         <mesh position={[0, 0.9, 0]} rotation={[-Math.PI / 2, 0, 0]}>

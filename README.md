@@ -49,6 +49,11 @@ the product tower. Train ids appear on hover or when selected (never as persiste
 
 ![Freight train close-up](docs/screenshots/city3d-train-detail.png)
 
+The train can be reviewed in isolation with `?debug=train` (neutral studio, IBL, close three-quarter
+camera):
+
+![Train studio](docs/screenshots/train-studio.png)
+
 ### Product tower (2D SVG view)
 
 The tower is the tallest structure in the city: 20 u per floor, a setback and cornice on every
