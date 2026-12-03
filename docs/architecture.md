@@ -109,6 +109,32 @@ speed and replay behave uniformly.
 
 Snapshots are cloned at the engine boundary so React never observes mutated engine objects.
 
+## 3D renderer (City3D)
+
+Reviewing the SVG map, Jonathan rejected the flat look ("no se ve nada real") and approved a
+stylised low-poly 3D world. `src/renderers/city3d/` implements the same contract with three.js,
+`@react-three/fiber` and `@react-three/drei` (React 19-compatible versions), while the SVG city
+stays as the 2D view and fallback.
+
+- The 3D module is loaded with `React.lazy`; `supportsWebGL()` gates the default and a
+  `CanvasBoundary` swaps in the SVG map if a context fails. The 2D path never downloads three.js.
+- Geometry is procedural and memoised: districts per kind, instanced sleepers/fillers/skyline,
+  one shadow-casting light, `flatShading` low-poly materials, ACES tone mapping and fog.
+- Routes become `CatmullRomCurve3` at rail height; trains are placed with `getPointAt`/`getTangent`
+  from the simulation clock, so pause/speed/replay behave exactly like the 2D renderer.
+- Labels (`RUN-####`, product plate) are DOM nodes positioned by projecting 3D anchors in a
+  `useFrame` loop. This avoids React portals (drei `Html` raced React unmounts with React 19),
+  keeps text upright and costs one style write per visible label per frame.
+- The `3D / 2D` toggle keeps the canvas mounted and switches `frameloop` to `never`, so toggling
+  never tears down a WebGL root mid-render.
+- Accessibility is mirrored: the canvas carries an `aria-label` and a visually hidden list of real
+  buttons selects districts and trains; orbit controls are pointer-only, so keyboard users get the
+  same selection path without needing to navigate 3D space.
+
+Performance note: static geometry is memoised; only train groups and the label layer update per
+frame. Headless Edge uses SwiftShader (CPU rasteriser), which measures ~21 fps at 1600×1000 and
+~60 fps at 430×932; a hardware GPU is required to hit the 55 fps target at desktop size.
+
 ## Alternatives considered
 
 | Decision                   | Alternative                      | Why rejected                                                                                                                                                  |

@@ -15,12 +15,13 @@ data, providers are adapters and renderers implement a shared contract.
 
 ## Product overview
 
-- **FlowTracks City**: an organic isometric 2.5D city — hand-placed districts at varied angles,
-  curved two-rail tracks with real switches, and buildings with their own architecture
-  (warehouse yard, design studio, factory, QA lab, security vault, review offices, civic hall,
-  logistics hub). Freight trains carry containers between districts, dock yards hold parked
-  cargo, and `production` is a stepped product tower that gains one floor per completed release
-  (max 14). Accessible, interactive SVG with map zoom. No WebGL, no canvas.
+- **FlowTracks City 3D**: a low-poly 3D city rendered with three.js + react-three-fiber — real
+  perspective, an orbitable camera, soft shadows, procedural buildings for every workflow stage,
+  detailed freight trains on Catmull-Rom rails and a product tower that gains one floor per
+  completed release (max 14). Everything is procedural geometry: no external models or textures.
+- A full **2D SVG city** remains available through the `3D / 2D` toggle and is used automatically
+  as a fallback when WebGL is unavailable. Both renderers share the same contract, zoom,
+  selection and reduced-motion rules.
 - Data-driven workflow definition (nodes, routes, durations, retry limits, human gates) with
   **conditional routes**: `when` guards on execution metadata drive real bypasses (docs-only
   changes skip Security).
@@ -36,7 +37,18 @@ data, providers are adapters and renderers implement a shared contract.
 - Responsive desktop-first layout; mobile gets a map/activity tab split and horizontal pan.
 - Respects `prefers-reduced-motion`.
 
-### Product tower
+### 3D city (default renderer)
+
+WebGL low-poly city with an orbitable camera, procedural districts, freight trains and the
+product tower. The `3D / 2D` toggle in the map switches to the SVG city.
+
+![FlowTracks 3D city](docs/screenshots/city3d-desktop-0.png)
+
+![3D city at five releases](docs/screenshots/city3d-desktop-5.png)
+
+![Freight train close-up](docs/screenshots/city3d-train-detail.png)
+
+### Product tower (2D SVG view)
 
 The tower is the tallest structure in the city: 20 u per floor, a setback and cornice on every
 floor, lit windows per storey and one anchored plate (`SITE CLEARED` at zero releases,
@@ -49,7 +61,9 @@ a release is in `deploy`/`production`.
 
 ## Local development
 
-Requirements: Node.js 20+ (tested on Node 24) and npm.
+Requirements: Node.js 20+ (tested on Node 24) and npm. The default map is the WebGL 3D renderer
+(three.js · @react-three/fiber · @react-three/drei, loaded lazily); the SVG city stays available
+from the `3D / 2D` toggle.
 
 ```bash
 npm install
@@ -225,9 +239,12 @@ accessibility names for buildings and trains.
 - No persistence: refresh restarts the simulation. History is in-memory.
 - Replay is deterministic scenario restart plus event-log reconstruction; there is no scrubbing
   UI for historical timelines yet.
-- The isometric map fits narrow screens at 100% and hides building signs below 640 px (a hint
-  plus the station inspector identify a tapped district); there is no pinch-zoom, only the zoom
-  buttons.
+- The 3D renderer needs WebGL; without it the app falls back to the SVG city and says so.
+- The 3D scene targets 55+ fps on a hardware GPU. Headless Edge (SwiftShader, software) renders
+  ~22 fps at 1600×1000 and ~60 fps at mobile size; this is a software-rasterizer limit, not a
+  scene-budget result.
+- The 2D map fits narrow screens at 100% and hides building signs below 640 px (a hint plus the
+  station inspector identify a tapped district); there is no pinch-zoom, only the zoom buttons.
 - The isometric view is a fixed 30° projection: the city cannot be freely rotated or orbited, and
   occlusion is handled by painter ordering rather than a depth buffer.
 - Conditional routes are evaluated on execution metadata only (no expressions); all `when` values
@@ -271,7 +288,7 @@ accessibility names for buildings and trains.
 | Clicking a train opens accurate details      | ✅ drawer + keyboard activation                  |
 | Pause, resume, speed, reset, replay work     | ✅ header controls + engine tests                |
 | Reduced motion supported                     | ✅ CSS media + renderer prop, tested             |
-| Core domain tests pass                       | ✅ 75 tests (26 existing + 49 city/routing)    |
+| Core domain tests pass                       | ✅ 84 tests (75 v2 + 9 3D model)                        |
 | No secrets or private data                   | ✅ synthetic fixtures only                       |
 | README explains future provider integrations | ✅ provider contract + docs                      |
 | Original visual design                       | ✅ original SVG city, tracks, trains and layout  |

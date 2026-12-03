@@ -190,6 +190,43 @@ Geometry rules:
   column so neighbouring labels cannot collide.
 - Travelling labels appear only mid-route, keeping station cards clear.
 
+## City3D renderer (WebGL)
+
+`src/renderers/city3d/` implements the same `WorkflowRendererProps` with three.js +
+`@react-three/fiber` and `@react-three/drei`. It is the default map; the SVG city above remains the
+2D view and the automatic fallback.
+
+- **Scene**: perspective camera (38° fov, ~39° elevation) with damped `OrbitControls` (bounded
+  distance/polar), hemisphere + one shadow-casting directional light (1024 map), ACES tone mapping
+  and fog. `frameloop` pauses when the 2D view is active.
+- **Districts**: procedural low-poly volumes per stage kind (warehouse + gable, factory +
+  sawtooth + chimneys, glazed lab, vault + watchtower, office tower, civic hall with columns,
+  logistics hub with canopy, product tower). Filler blocks and a distant skyline are instanced and
+  non-interactive. Windows are emissive bands driven by real stage activity.
+- **Tracks and trains**: each workflow route becomes a Catmull-Rom curve at rail height; two tube
+  rails plus instanced sleepers, coral dashed recovery routes and switch markers where a district
+  has more than one forward route. Trains are a locomotive (cab, windshield, emissive headlight,
+  bogies, wheels, pantograph) plus 2–4 platform wagons with per-execution container colours,
+  positioned by `CatmullRomCurve3.getPointAt` from the simulation clock.
+- **Product tower**: `floors = min(14, completed)`, stepped volumes with cornices, emissive bands,
+  a roof cap and a crane only while a release is in `deploy`/`production`.
+- **Labels**: `RUN-####` and the `PRODUCT · N RELEASES` / `SITE CLEARED` plate are DOM elements
+  projected from 3D anchors every frame (no React portals), so they stay upright, are cheap and
+  never race unmounts. The same anti-collision rules apply (mid-route only, first two in a dock,
+  selected always).
+- **Interaction/accessibility**: raycast click on trains/buildings, hover cursor, canvas
+  `aria-label`, and a screen-reader list of real buttons for every district and train
+  (Enter/Space select). Reduced motion disables damping and decorative lights; trains still move
+  because motion derives from `simTime`.
+- **Fallback**: `supportsWebGL()` probe plus a `CanvasBoundary`; without WebGL the SVG map renders
+  and a discreet notice explains why. The 3D bundle is lazy-loaded (`City3D-*.js` chunk) so the 2D
+  path never pays for three.js.
+- **Zoom**: the HUD zoom level maps to a camera dolly around the orbit target (perspective-correct,
+  no scene scaling).
+
+Pure logic lives in `city3d/model.ts` (curve sampling, camera framing, consist colours, train
+placement, floors) and is unit tested without WebGL.
+
 ## Adding another world
 
 1. Create `src/renderers/<world>/` and implement the props contract.
