@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import { ApprovalPanel } from '../components/approvals/ApprovalPanel';
+import { CanvasBoundary } from '../components/layout/CanvasBoundary';
 import { HistoryPanel } from '../components/dashboard/HistoryPanel';
 import { MapLegend } from '../components/dashboard/MapLegend';
 import { MapZoomControls } from '../components/dashboard/MapZoomControls';
@@ -12,6 +14,7 @@ import { getScenario } from '../engine/scenarios';
 import { useReducedMotion, useSimulationDriver } from '../hooks';
 import { productFloors } from '../renderers/railroad/city';
 import { RailroadMap } from '../renderers/railroad/RailroadMap';
+import { supportsWebGL } from '../renderers/city3d/webgl';
 import { useExecutionStore } from '../stores/executionStore';
 import { useSimulationStore } from '../stores/simulationStore';
 import { useUiStore } from '../stores/uiStore';
@@ -19,6 +22,8 @@ import { useWorkflowStore } from '../stores/workflowStore';
 import { findBottleneck } from '../utils/metrics';
 
 type MobileTab = 'map' | 'activity';
+
+const City3D = lazy(() => import('../renderers/city3d/City3D'));
 
 export default function App() {
   useSimulationDriver();
@@ -33,6 +38,8 @@ export default function App() {
   const mapZoom = useUiStore((state) => state.mapZoom);
   const reducedMotion = useReducedMotion();
   const [mobileTab, setMobileTab] = useState<MobileTab>('map');
+  const [webglAvailable] = useState(() => supportsWebGL());
+  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
 
   useEffect(() => {
     init();
@@ -42,6 +49,18 @@ export default function App() {
   const bottleneckId = useMemo(() => findBottleneck(workflow, executions), [workflow, executions]);
   const towerFloors = useMemo(() => productFloors(executions), [executions]);
   const bottleneckLabel = workflow.nodes.find((node) => node.id === bottleneckId)?.label;
+
+  const mapProps = {
+    workflow,
+    executions,
+    events: [],
+    selectedExecutionId,
+    onExecutionSelect: selectExecution,
+    onNodeSelect: selectStage,
+    simTime,
+    viewScale: mapZoom,
+    reducedMotion,
+  };
 
   return (
     <div className="min-h-screen bg-[#04080f] text-slate-200">
@@ -97,17 +116,45 @@ export default function App() {
               mobileTab === 'map' ? 'h-[360px]' : 'hidden lg:block'
             }`}
           >
-            <RailroadMap
-              workflow={workflow}
-              executions={executions}
-              events={[]}
-              selectedExecutionId={selectedExecutionId}
-              onExecutionSelect={selectExecution}
-              onNodeSelect={selectStage}
-              simTime={simTime}
-              viewScale={mapZoom}
-              reducedMotion={reducedMotion}
-            />
+            {webglAvailable && (
+              <div className={viewMode === '3d' ? 'h-full w-full' : 'hidden'}>
+                <CanvasBoundary fallback={<RailroadMap {...mapProps} />} onError={() => setViewMode('2d')}>
+                  <Suspense
+                    fallback={
+                      <div className="flex h-full items-center justify-center text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                        Loading 3D city…
+                      </div>
+                    }
+                  >
+                    <City3D {...mapProps} isActive={viewMode === '3d'} />
+                  </Suspense>
+                </CanvasBoundary>
+              </div>
+            )}
+            {(!webglAvailable || viewMode === '2d') && <RailroadMap {...mapProps} />}
+            <div className="absolute left-3 top-3 z-10 flex rounded-lg border border-slate-700/80 bg-[#071020]/95 p-0.5 text-[10px] font-semibold shadow-lg backdrop-blur">
+              {(['3d', '2d'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={viewMode === mode}
+                  onClick={() => setViewMode(webglAvailable ? mode : '2d')}
+                  disabled={mode === '3d' && !webglAvailable}
+                  className={`rounded px-2.5 py-1 uppercase tracking-[0.1em] transition ${
+                    viewMode === mode
+                      ? 'bg-cyan-500/15 text-cyan-200'
+                      : 'text-slate-400 hover:text-slate-200'
+                  } ${mode === '3d' && !webglAvailable ? 'cursor-not-allowed opacity-40' : ''}`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+            {!webglAvailable && (
+              <div className="absolute left-3 top-12 z-10 max-w-[240px] rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[9.5px] text-amber-200">
+                WebGL no disponible: vista 2D
+              </div>
+            )}
             <div className="pointer-events-none absolute bottom-11 left-2 z-10 max-w-[52%] rounded border border-slate-700/80 bg-[#050b16]/95 px-2 py-1 text-[9.5px] font-medium leading-tight text-slate-200 shadow-sm backdrop-blur sm:hidden">
               Toca un distrito
             </div>
