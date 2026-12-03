@@ -67,6 +67,13 @@ a release is in `deploy`/`production`.
 
 ![Product tower detail at 2x](docs/screenshots/city-tower-detail.png)
 
+## Live demo
+
+**https://ajvaldesg.github.io/flowtracks/** — deployed from `main` with GitHub Pages (MIT licensed).
+
+The city map defaults to the WebGL 3D renderer; it needs WebGL. Without it (or with `2D` selected)
+the app falls back to the SVG city automatically.
+
 ## Local development
 
 Requirements: Node.js 20+ (tested on Node 24) and npm. The default map is the WebGL 3D renderer

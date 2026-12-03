@@ -4,6 +4,9 @@ import tailwindcss from '@tailwindcss/vite';
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Relative asset URLs: works at the domain root locally and under the
+  // /flowtracks/ project page on GitHub Pages.
+  base: './',
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
