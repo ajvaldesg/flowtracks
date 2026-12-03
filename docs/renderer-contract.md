@@ -212,7 +212,8 @@ Geometry rules:
 - **Tracks and trains**: each workflow route becomes a Catmull-Rom curve at rail height; two
   metallic tube rails (#64748b, metalness 0.7) plus instanced sleepers on a #182231 ballast,
   coral dashed recovery routes and switch markers where a district has more than one forward
-  route. Trains are 1.6× scale with **uniform 0.55-radius wheels** (gauge ±1.28, half hidden by
+  route. Trains render at 2.16× in the city (1.6× in the studio) with a soft additive
+headlight glow and **uniform 0.55-radius wheels** (gauge ±1.28, half hidden by
   the chassis and side skirts): a long, low 8×3×3 locomotive with sloped nose, raised rear cab
   with two emissive windows, a thick tall stack on the hood, twin headlights, couplers and two
   bogies at ±2.4, plus 2–4 6×2.6 wagons with axles at ±1.9, corrugated containers, door panels

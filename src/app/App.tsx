@@ -41,6 +41,9 @@ export default function App() {
   const reducedMotion = useReducedMotion();
   const [mobileTab, setMobileTab] = useState<MobileTab>('map');
   const [webglAvailable] = useState(() => supportsWebGL());
+  const [isNarrow] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 640,
+  );
   const debugView = useMemo(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug'),
     [],
@@ -57,7 +60,10 @@ export default function App() {
       new URLSearchParams(window.location.search).get('shadows') !== '0',
     [],
   );
-  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  const [viewMode, setViewMode] = useState<'3d' | '2d'>(() => (isNarrow ? '2d' : '3d'));
+  // Keep the WebGL canvas mounted once used (toggling is safe), but never pay the
+  // three.js chunk on a mobile 2D-first load.
+  const [hasMounted3d, setHasMounted3d] = useState(!isNarrow);
 
   useEffect(() => {
     init();
@@ -151,7 +157,7 @@ export default function App() {
               mobileTab === 'map' ? 'h-[360px]' : 'hidden lg:block'
             }`}
           >
-            {webglAvailable && (
+            {webglAvailable && hasMounted3d && (
               <div className={viewMode === '3d' ? 'h-full w-full' : 'hidden'}>
                 <CanvasBoundary fallback={<RailroadMap {...mapProps} />} onError={() => setViewMode('2d')}>
                   <Suspense
@@ -161,7 +167,7 @@ export default function App() {
                       </div>
                     }
                   >
-                    <City3D {...mapProps} isActive={viewMode === '3d'} debug={debugView} shadows={shadowsEnabled} />
+                    <City3D {...mapProps} isActive={viewMode === '3d'} debug={debugView} shadows={shadowsEnabled} hidePlate={isNarrow} />
                   </Suspense>
                 </CanvasBoundary>
               </div>
@@ -174,7 +180,10 @@ export default function App() {
                   key={mode}
                   type="button"
                   aria-pressed={viewMode === mode}
-                  onClick={() => setViewMode(webglAvailable ? mode : '2d')}
+                  onClick={() => {
+                    if (mode === '3d' && webglAvailable) setHasMounted3d(true);
+                    setViewMode(webglAvailable ? mode : '2d');
+                  }}
                   disabled={mode === '3d' && !webglAvailable}
                   className={`rounded px-2.5 py-1 uppercase tracking-[0.1em] transition ${
                     viewMode === mode
@@ -195,7 +204,7 @@ export default function App() {
             {!debugView && (
               <>
                 <div className="pointer-events-none absolute bottom-11 left-2 z-10 max-w-[52%] rounded border border-slate-700/80 bg-[#050b16]/95 px-2 py-1 text-[9.5px] font-medium leading-tight text-slate-200 shadow-sm backdrop-blur sm:hidden">
-                  Toca un distrito
+                  Tap a district
                 </div>
                 <StationInspector />
                 <MapZoomControls />

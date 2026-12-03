@@ -219,6 +219,7 @@ function LabelProjector({
   plate,
   container,
   debug,
+  hidePlate,
 }: {
   model: City3DModel;
   placements: ReturnType<typeof trainPlacements>;
@@ -227,6 +228,7 @@ function LabelProjector({
   plate: { text: string; color: string };
   container: React.RefObject<HTMLDivElement | null>;
   debug?: boolean;
+  hidePlate?: boolean;
 }) {
   const { camera, size } = useThree();
   const elements = useRef(new Map<string, HTMLDivElement>());
@@ -298,6 +300,11 @@ function LabelProjector({
     // product plate anchored near the tower base
     if (debug) return;
     const production = model.stations.find((station) => station.nodeId === 'production');
+    if (hidePlate) {
+      plateElement.current?.remove();
+      plateElement.current = null;
+      return;
+    }
     if (production) {
       if (!plateElement.current) {
         plateElement.current = document.createElement('div');
@@ -431,6 +438,7 @@ function Scene({
               onSelect={onExecutionSelect}
               onHover={onHoverTrain}
               shadows={shadows}
+              scale={1.6 * 1.35}
             />
             {shadows && (
               <mesh
@@ -468,7 +476,7 @@ function statusColor(status: string): string {
   }
 }
 
-export default function City3D(props: WorkflowRendererProps & { isActive?: boolean; debug?: boolean; shadows?: boolean }) {
+export default function City3D(props: WorkflowRendererProps & { isActive?: boolean; debug?: boolean; shadows?: boolean; hidePlate?: boolean }) {
   const {
     workflow,
     executions,
@@ -480,6 +488,7 @@ export default function City3D(props: WorkflowRendererProps & { isActive?: boole
     isActive = true,
     debug = false,
     shadows = true,
+    hidePlate = false,
   } = props;
   const [hoveredTrain, setHoveredTrain] = useState<string | undefined>(undefined);
   const model = useMemo(() => buildCity3DModel(workflow), [workflow]);
@@ -534,6 +543,7 @@ export default function City3D(props: WorkflowRendererProps & { isActive?: boole
               selectedId={selectedExecutionId}
               hoveredId={hoveredTrain}
               debug={debug}
+              hidePlate={hidePlate}
               plate={{
                 text: floors === 0 ? 'SITE CLEARED' : `PRODUCT · ${floors} RELEASES`,
                 color: mixHex(theme.success, '#ffffff', 0.25),

@@ -248,6 +248,8 @@ accessibility names for buildings and trains.
 - Replay is deterministic scenario restart plus event-log reconstruction; there is no scrubbing
   UI for historical timelines yet.
 - The 3D renderer needs WebGL; without it the app falls back to the SVG city and says so.
+- On screens ≤640 px the map starts in the 2D renderer to keep the first load light; the `3D`
+  toggle lazily mounts the WebGL city there.
 - The 3D scene targets 55+ fps on a hardware GPU. Headless Edge (SwiftShader, software) renders
   ~22 fps at 1600×1000 and ~60 fps at mobile size; this is a software-rasterizer limit, not a
   scene-budget result.

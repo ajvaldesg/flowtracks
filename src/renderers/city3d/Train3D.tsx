@@ -2,7 +2,7 @@ import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Edges } from '@react-three/drei';
 import { FaceBox } from './shading';
-import { CanvasTexture, RepeatWrapping, Vector3, type Group } from 'three';
+import { AdditiveBlending, CanvasTexture, RepeatWrapping, Vector3, type Group } from 'three';
 import { executionStatusMeta, theme } from '../../config/theme';
 import { containerColor, trainConsist, type TrainPlacement3D } from './model';
 
@@ -40,6 +40,8 @@ interface TrainProps {
   onSelect: (id: string) => void;
   onHover?: (id?: string) => void;
   shadows?: boolean;
+  /** Scene scale (city 2.16, studio 1.6). */
+  scale?: number;
 }
 
 /**
@@ -48,7 +50,7 @@ interface TrainProps {
  * couplers, bogies and four big wheels (r = 0.7) visible under the chassis.
  * Platform wagons carry corrugated containers with door panels.
  */
-export const Train3D = memo(function Train3D({ placement, selected, onSelect, onHover, shadows = true }: TrainProps) {
+export const Train3D = memo(function Train3D({ placement, selected, onSelect, onHover, shadows = true, scale = 1.6 }: TrainProps) {
   const { execution, position, heading } = placement;
   const meta = executionStatusMeta[execution.status];
   const { cars, containers } = useMemo(() => trainConsist(execution), [execution]);
@@ -66,7 +68,7 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
     if (lastPoint.lengthSq() > 0) {
       const distance = Math.hypot(current.x - lastPoint.x, current.z - lastPoint.z);
       if (distance > 0.0001 && distance < 6) {
-        spin.current += distance / (0.7 * 1.6);
+        spin.current += distance / (0.55 * scale);
         for (const wheel of wheelRefs.current) {
           if (wheel) wheel.rotation.z = spin.current;
         }
@@ -100,7 +102,7 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
       ref={groupRef}
       position={[position.x, position.y, position.z]}
       rotation={[0, heading, 0]}
-      scale={1.6}
+      scale={scale}
       onClick={(event) => {
         event.stopPropagation();
         onSelect(execution.id);
@@ -150,6 +152,11 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
         <mesh position={[0.4, 4.62, 0]}>
           <boxGeometry args={[2.6, 0.30, 1.8]} />
           <meshStandardMaterial color={METAL} roughness={0.6} metalness={0.2} flatShading />
+        </mesh>
+        {/* soft headlight glow */}
+        <mesh position={[4.6, 2.35, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <circleGeometry args={[1.2, 18]} />
+          <meshBasicMaterial color="#ffe9a8" transparent opacity={0.22} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
         {/* twin headlights */}
         {[-0.85, 0.85].map((z) => (
