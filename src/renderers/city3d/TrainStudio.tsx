@@ -50,12 +50,18 @@ function StraightRail() {
  * close three-quarter camera on a straight rail. Reachable via `?debug=train`.
  */
 export default function TrainStudio() {
+  const side = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'side';
   return (
     <div className="h-screen w-screen bg-[#0b1220]">
       <Canvas
         shadows
+        orthographic={side}
         dpr={[1, 2]}
-        camera={{ fov: 30, near: 0.5, far: 200, position: [16, 8.5, 24] }}
+        camera={
+          side
+            ? { zoom: 39, near: 0.5, far: 200, position: [-8.5, 3.4, 42] }
+            : { fov: 30, near: 0.5, far: 200, position: [18.5, 9.2, 26.5] }
+        }
         gl={{ antialias: true }}
         onCreated={({ gl }) => {
           gl.toneMapping = ACESFilmicToneMapping;
@@ -96,7 +102,7 @@ export default function TrainStudio() {
         <ContactShadows position={[-10, 0.01, 0]} opacity={0.55} blur={2.2} far={8} scale={60} resolution={512} />
         <OrbitControls
           makeDefault
-          target={[-8, 3, 0]}
+          target={[-8.5, 3, 0]}
           enableDamping
           dampingFactor={0.08}
           minDistance={12}

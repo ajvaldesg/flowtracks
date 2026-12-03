@@ -49,10 +49,12 @@ the product tower. Train ids appear on hover or when selected (never as persiste
 
 ![Freight train close-up](docs/screenshots/city3d-train-detail.png)
 
-The train can be reviewed in isolation with `?debug=train` (neutral studio, IBL, close three-quarter
-camera):
+The train can be reviewed in isolation with `?debug=train` (neutral studio, IBL, three-quarter
+camera) and `?debug=train&view=side` (orthographic side elevation):
 
 ![Train studio](docs/screenshots/train-studio.png)
+
+![Train studio side elevation](docs/screenshots/train-studio-side.png)
 
 ### Product tower (2D SVG view)
 

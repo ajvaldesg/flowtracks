@@ -196,26 +196,26 @@ Geometry rules:
 `@react-three/fiber` and `@react-three/drei`. It is the default map; the SVG city above remains the
 2D view and the automatic fallback.
 
-- **Scene**: perspective camera (35° fov, 38° elevation, plan fit with a 10% margin and a slightly
+- **Scene**: perspective camera (35° fov, 38° elevation, plan fit with a 15% margin and a slightly
   lowered target so the city fills the frame) with damped `OrbitControls` (bounded
-  distance/polar). Lighting: PMREM `RoomEnvironment` IBL (no external assets), key directional 3.5
-  with a 2048 shadow map (camera ±620, bias −0.0001, normalBias 0.5), fill 1.2, rim 1.5, a soft
-  hemisphere bounce, ACES tone mapping at 1.25 exposure, fog #0d1a2c and `ContactShadows`
-  (opacity 0.5, blur 2, far 12). `frameloop` pauses when the 2D view is active; `?shadows=0`
-  disables cast shadows for the pixel-diff check.
-- **Districts**: procedural low-poly volumes in mid-high tones (#64748b / #94a3b8 / #475569 /
-  #7c6f5a), roughness 0.55 / metalness 0.1, `Edges` outlines, fake AO ellipses, contrasted plinths
-  (#334155) and per-kind roofs (warehouse + gable, factory + sawtooth
+  distance/polar). Low-poly lighting: a low key directional 3.5 (2048 shadow map ±900, bias
+  −0.0001) from [900, 300, 450], fill 0.6, rim 1.0, ambient 0.15, a light PMREM
+  `RoomEnvironment` IBL, ACES 1.25, fog and a CSS vignette. `frameloop` pauses in 2D;
+  `?shadows=0` disables cast + fake shadows for the pixel-diff check.
+- **Districts**: procedural low-poly volumes with **explicit per-face vertex tones** (top 1.0,
+  front 0.94, sides 0.6–0.86, bottom 0.36) multiplied by mid-high material colours (#64748b /
+  #94a3b8 / #475569 / #7c6f5a), roughness 0.55 / metalness 0.1, `Edges` outlines, offset fake AO
+  ellipses, contrasted plinths (#334155) and per-kind roofs (warehouse + gable, factory + sawtooth
   + chimneys, glazed lab, vault + watchtower, office tower, civic hall with columns, logistics hub
   with canopy, product tower). Filler blocks and a distant skyline are instanced and
   non-interactive. Windows are emissive cyan/amber bands driven by real stage activity.
 - **Tracks and trains**: each workflow route becomes a Catmull-Rom curve at rail height; two
   metallic tube rails (#64748b, metalness 0.7) plus instanced sleepers on a #182231 ballast,
   coral dashed recovery routes and switch markers where a district has more than one forward
-  route. Trains are 1.6× scale: a long, low 8×3×3 locomotive (sloped nose, raised rear cab with
-  windows, exhaust stack, twin headlights, couplers, bogies) with four 0.7-radius wheels visible
-  under the raised chassis and spinning with travel, plus 2–4 6×2.6 platform wagons carrying
-  corrugated containers with door panels in per-execution colours, positioned by `getPointAt` from
+  route. Trains are 1.6× scale with **uniform 0.55-radius wheels** on loco and wagons (same ±1.9
+  bogie spacing, gauge ±1.28): a long, low 8×3×3 locomotive with sloped nose, raised rear cab,
+  taller exhaust stack, twin headlights, couplers and bogies, plus 2–4 6×2.6 wagons with
+  corrugated containers, door panels and offset contact shadows, positioned by `getPointAt` from
   the simulation clock.
 - **Product tower**: `floors = min(14, completed)`, stepped volumes with cornices, emissive bands,
   a roof cap and a crane only while a release is in `deploy`/`production`.
@@ -234,12 +234,13 @@ Geometry rules:
   no scene scaling).
 
 `?debug=1` hides the HUD and labels for clean captures; `?debug=1&zoom=1.8` also dollies the
-camera; `?debug=train` opens a standalone train studio (neutral background, IBL, close
-three-quarter camera, straight rail). QA measures the map area's mean luminance (45–70 required)
-and near-black share (<25%): 54.5 / 0.75% at 0 releases, 55.3 / 0.7% at five, 50.2 / 1.5% on
-mobile. Building/background contrast is 5.3:1 (WCAG relative luminance, p99 vs median). Shadows
-are verified by a pixel diff between `?shadows=0` and the default: mean |Δ| 0.66, max 175, 1.95%
-of pixels > 8 levels.
+camera; `?debug=train` opens a standalone train studio (neutral background, IBL, three-quarter
+camera with a 15% margin) and `?debug=train&view=side` an orthographic side elevation.
+QA measures the map area's mean luminance (45–70 required) and near-black (<25%): 49.4 / 1.36% at
+0 releases, 50.5 / 1.4% at five, 48.5 / 0.6% on mobile. Building/background contrast is 4.9:1
+(WCAG relative luminance, p99 vs median). Shadows are verified by a pixel diff between
+`?shadows=0` and the default: **mean |Δ| 2.21, max 214, 9.2% of pixels > 8 levels** (thresholds
+≥2.0 and ≥8%).
 
 Pure logic lives in `city3d/model.ts` (curve sampling, camera framing, consist colours, train
 placement, floors) and is unit tested without WebGL.

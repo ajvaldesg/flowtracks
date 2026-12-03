@@ -41,7 +41,7 @@ function useGridTexture(): CanvasTexture | null {
     canvas.height = 256;
     const context = canvas.getContext('2d');
     if (!context) return;
-    context.fillStyle = '#1b2a41';
+    context.fillStyle = '#2a4060';
     context.fillRect(0, 0, 256, 256);
     context.strokeStyle = '#2b3d59';
     context.lineWidth = 2;
@@ -70,26 +70,26 @@ function useGridTexture(): CanvasTexture | null {
 function Lights({ reducedMotion }: { reducedMotion?: boolean }) {
   return (
     <>
-      <StudioEnvironment intensity={0.12} />
-      <hemisphereLight args={['#a8c4e0', '#1b2a41', 0.2]} />
+      <StudioEnvironment intensity={0.1} />
+      <ambientLight intensity={0.15} />
       <directionalLight
         castShadow
-        position={[520, 360, 300]}
+        position={[900, 300, 450]}
         intensity={3.5}
         color="#eaf2ff"
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
-        shadow-camera-left={-620}
-        shadow-camera-right={620}
-        shadow-camera-top={620}
-        shadow-camera-bottom={-620}
+        shadow-camera-left={-900}
+        shadow-camera-right={900}
+        shadow-camera-top={900}
+        shadow-camera-bottom={-900}
         shadow-camera-near={10}
-        shadow-camera-far={1800}
+        shadow-camera-far={3200}
         shadow-bias={-0.0001}
         shadow-normalBias={0.5}
       />
-      <directionalLight position={[-300, 220, 220]} intensity={1.2} color="#b7c8e0" />
-      <directionalLight position={[0, 240, -320]} intensity={1.5} color="#8fb4dd" />
+      <directionalLight position={[-300, 120, 220]} intensity={0.6} color="#b7c8e0" />
+      <directionalLight position={[0, 140, -320]} intensity={1} color="#8fb4dd" />
       {!reducedMotion && <pointLight position={[0, 180, 120]} intensity={0.2} color="#22d3ee" />}
     </>
   );
@@ -101,7 +101,7 @@ const Ground = memo(function Ground({ model }: { model: City3DModel }) {
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[2600, 2600]} />
-        <meshStandardMaterial map={texture} color="#ffffff" roughness={0.9} metalness={0.02} />
+        <meshStandardMaterial map={texture} color="#ffffff" roughness={0.85} metalness={0.02} />
       </mesh>
       {[-1, 1].map((side) => (
         <mesh key={side} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, side * 250]}>
@@ -405,6 +405,7 @@ function Scene({
                 floors={isProduction ? floors : 0}
                 activeSite={isProduction && active}
                 selected={false}
+                shadows={shadows}
                 onSelect={onNodeSelect}
               />
               {parked.length === 0 && <YardCargo position={station.yard} seed={`${station.nodeId}-cargo`} />}
@@ -429,15 +430,18 @@ function Scene({
               selected={selected}
               onSelect={onExecutionSelect}
               onHover={onHoverTrain}
+              shadows={shadows}
             />
-            <mesh
-              position={[placement.position.x, 0.04, placement.position.z]}
-              rotation={[-Math.PI / 2, 0, 0]}
-              scale={[7.5, 3.4, 1]}
-            >
-              <circleGeometry args={[1, 20]} />
-              <meshBasicMaterial color="#000000" transparent opacity={0.3} />
-            </mesh>
+            {shadows && (
+              <mesh
+                position={[placement.position.x - 5, 0.04, placement.position.z - 4]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                scale={[8.5, 4, 1]}
+              >
+                <circleGeometry args={[1, 20]} />
+                <meshBasicMaterial color="#000000" transparent opacity={0.3} />
+              </mesh>
+            )}
           </group>
         );
       })}
@@ -556,6 +560,14 @@ export default function City3D(props: WorkflowRendererProps & { isActive?: boole
             reducedMotion={reducedMotion}
           />
         </Canvas>
+        <div
+          className="pointer-events-none absolute inset-0"
+          aria-hidden="true"
+          style={{
+            background:
+              'radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 52%, rgba(3,8,16,0.55) 100%)',
+          }}
+        />
         <div ref={overlayRef} className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true" />
       </div>
 

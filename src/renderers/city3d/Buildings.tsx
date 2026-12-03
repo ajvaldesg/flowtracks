@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Edges } from '@react-three/drei';
+import { FaceBox } from './shading';
 import { theme } from '../../config/theme';
 import type { WorkflowNode } from '../../domain/workflow';
 import { buildingSpec, PRODUCT_TOWER_MAX_FLOORS } from '../railroad/city';
@@ -14,6 +14,7 @@ interface DistrictProps {
   floors: number;
   activeSite: boolean;
   selected: boolean;
+  shadows?: boolean;
   onSelect: (nodeId: string) => void;
 }
 
@@ -31,7 +32,6 @@ const KIND_BASE: Record<string, string> = {
 };
 
 const STEEL = '#475569';
-const EDGE = '#93a7c2';
 
 interface BlockProps {
   position: [number, number, number];
@@ -60,18 +60,19 @@ function Block({
   shadow = true,
 }: BlockProps) {
   return (
-    <mesh castShadow={shadow} receiveShadow position={position} rotation={rotation}>
-      <boxGeometry args={args} />
-      <meshStandardMaterial
-        color={color}
-        roughness={roughness}
-        metalness={metalness}
-        emissive={emissive ?? '#000000'}
-        emissiveIntensity={emissiveIntensity}
-        flatShading
-      />
-      {edges && <Edges scale={1.002} color={EDGE} threshold={20} />}
-    </mesh>
+    <FaceBox
+      position={position}
+      rotation={rotation}
+      size={args}
+      color={color}
+      roughness={roughness}
+      metalness={metalness}
+      emissive={emissive}
+      emissiveIntensity={emissiveIntensity}
+      edges={edges}
+      castShadow={shadow}
+      receiveShadow
+    />
   );
 }
 
@@ -108,6 +109,7 @@ export const District = memo(function District({
   floors,
   activeSite,
   selected,
+  shadows = true,
   onSelect,
 }: DistrictProps) {
   const spec = buildingSpec(station.kind);
@@ -322,14 +324,19 @@ export const District = memo(function District({
       {...over}
     >
       {/* fake AO + sidewalk plinth + street edge */}
-      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[hw * 1.45, hd * 1.45, 1]}>
-        <circleGeometry args={[1, 24]} />
-        <meshBasicMaterial color="#000000" transparent opacity={0.32} />
-      </mesh>
-      <mesh receiveShadow position={[0, 0.35, 0]}>
-        <boxGeometry args={[hw * 2 + 16, 0.7, hd * 2 + 16]} />
-        <meshStandardMaterial color="#334155" roughness={0.85} />
-      </mesh>
+      {shadows && (
+        <mesh position={[-6, 0.04, -4]} rotation={[-Math.PI / 2, 0, 0]} scale={[hw * 2.0, hd * 1.9, 1]}>
+          <circleGeometry args={[1, 24]} />
+          <meshBasicMaterial color="#000000" transparent opacity={0.35} />
+        </mesh>
+      )}
+      <FaceBox
+        position={[0, 0.35, 0]}
+        size={[hw * 2 + 16, 0.7, hd * 2 + 16]}
+        color="#334155"
+        roughness={0.85}
+        edges={false}
+      />
       <mesh position={[0, 0.1, hd + 12]}>
         <boxGeometry args={[hw * 2 + 24, 0.2, 8]} />
         <meshStandardMaterial color="#1b2738" roughness={1} />
@@ -343,10 +350,13 @@ export const District = memo(function District({
       {renderKind()}
 
       {/* yard platform in front of the plot */}
-      <mesh receiveShadow position={[0, 0.25, hd + 26]}>
-        <boxGeometry args={[64, 0.5, 26]} />
-        <meshStandardMaterial color="#1b2738" roughness={0.95} />
-      </mesh>
+      <FaceBox
+        position={[0, 0.25, hd + 26]}
+        size={[64, 0.5, 26]}
+        color="#1b2738"
+        roughness={0.95}
+        edges={false}
+      />
     </group>
   );
 });

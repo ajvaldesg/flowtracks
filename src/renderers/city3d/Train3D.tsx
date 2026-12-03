@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Edges } from '@react-three/drei';
+import { FaceBox } from './shading';
 import { CanvasTexture, RepeatWrapping, Vector3, type Group } from 'three';
 import { executionStatusMeta, theme } from '../../config/theme';
 import { containerColor, trainConsist, type TrainPlacement3D } from './model';
@@ -39,6 +40,7 @@ interface TrainProps {
   selected: boolean;
   onSelect: (id: string) => void;
   onHover?: (id?: string) => void;
+  shadows?: boolean;
 }
 
 /**
@@ -47,7 +49,7 @@ interface TrainProps {
  * couplers, bogies and four big wheels (r = 0.7) visible under the chassis.
  * Platform wagons carry corrugated containers with door panels.
  */
-export const Train3D = memo(function Train3D({ placement, selected, onSelect, onHover }: TrainProps) {
+export const Train3D = memo(function Train3D({ placement, selected, onSelect, onHover, shadows = true }: TrainProps) {
   const { execution, position, heading } = placement;
   const meta = executionStatusMeta[execution.status];
   const { cars, containers } = useMemo(() => trainConsist(execution), [execution]);
@@ -121,24 +123,20 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
         </mesh>
       )}
 
+      {/* fake contact shadow, offset away from the key light */}
+      {shadows && (
+        <mesh position={[-2.4, 0.02, -1.4]} rotation={[-Math.PI / 2, 0, 0]} scale={[5.2, 2.2, 1]}>
+          <circleGeometry args={[1, 20]} />
+          <meshBasicMaterial color="#000000" transparent opacity={0.35} />
+        </mesh>
+      )}
       {/* ---------------- locomotive: 8 long, 3 tall, 3 wide ---------------- */}
       <group>
-        <mesh castShadow position={[0, 3, 0]}>
-          <boxGeometry args={[8, 3, 3]} />
-          <meshStandardMaterial color={bodyColor} roughness={0.55} metalness={0.12} flatShading />
-          <Edges scale={1.002} color={EDGE} threshold={20} />
-        </mesh>
+        <FaceBox position={[0, 3, 0]} size={[8, 3, 3]} color={bodyColor} />
         {/* sloped nose */}
-        <mesh castShadow position={[3.5, 4.2, 0]} rotation={[0, 0, -0.32]}>
-          <boxGeometry args={[2.4, 1.1, 2.9]} />
-          <meshStandardMaterial color={bodyColor} roughness={0.5} metalness={0.15} flatShading />
-        </mesh>
+        <FaceBox position={[3.5, 4.2, 0]} rotation={[0, 0, -0.32]} size={[2.4, 1.1, 2.9]} color={bodyColor} />
         {/* raised cab at the rear with windows */}
-        <mesh castShadow position={[-2.9, 5.4, 0]}>
-          <boxGeometry args={[2.6, 2.1, 2.9]} />
-          <meshStandardMaterial color={bodyColor} roughness={0.5} metalness={0.12} flatShading />
-          <Edges scale={1.002} color={EDGE} threshold={20} />
-        </mesh>
+        <FaceBox position={[-2.9, 5.4, 0]} size={[2.6, 2.1, 2.9]} color={bodyColor} />
         <mesh position={[-1.58, 5.6, 0]}>
           <boxGeometry args={[0.1, 0.9, 2.2]} />
           <meshStandardMaterial color="#0b1626" roughness={0.15} metalness={0.5} emissive="#22405e" emissiveIntensity={0.5} />
@@ -150,8 +148,8 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
           </mesh>
         ))}
         {/* exhaust stack + roof gear */}
-        <mesh position={[1.2, 4.85, 0]}>
-          <cylinderGeometry args={[0.24, 0.32, 0.9, 8]} />
+        <mesh position={[1.2, 5.05, 0]}>
+          <cylinderGeometry args={[0.22, 0.34, 1.5, 8]} />
           <meshStandardMaterial color="#1f2937" roughness={0.8} />
         </mesh>
         <mesh position={[0.4, 4.62, 0]}>
@@ -173,17 +171,17 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
           </mesh>
         ))}
         {/* bogies */}
-        {[-2.0, 2.0].map((x) => (
+        {[-1.9, 1.9].map((x) => (
           <mesh key={x} position={[x, 1.32, 0]}>
             <boxGeometry args={[2.7, 0.45, 2.2]} />
             <meshStandardMaterial color={DARK} roughness={0.9} />
           </mesh>
         ))}
         {[0, 1].map((index) =>
-          wheel(index === 0 ? -2.0 : 2.0, -1.28, 0.7, `lw-${index}-a`, index * 2),
+          wheel(index === 0 ? -1.9 : 1.9, -1.28, 0.55, `lw-${index}-a`, index * 2),
         )}
         {[0, 1].map((index) =>
-          wheel(index === 0 ? -2.0 : 2.0, 1.28, 0.7, `lw-${index}-b`, index * 2 + 1),
+          wheel(index === 0 ? -1.9 : 1.9, 1.28, 0.55, `lw-${index}-b`, index * 2 + 1),
         )}
       </group>
 
@@ -192,23 +190,20 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
         const offset = -5.6 - index * 6.6;
         return (
           <group key={index} position={[offset, 0, 0]}>
-            <mesh castShadow position={[0, 1.8, 0]}>
-              <boxGeometry args={[6, 0.5, 2.6]} />
-              <meshStandardMaterial color="#475569" roughness={0.7} metalness={0.15} flatShading />
-              <Edges scale={1.002} color={EDGE} threshold={20} />
-            </mesh>
+            {shadows && (
+              <mesh position={[-2.2, 0.02, -1.2]} rotation={[-Math.PI / 2, 0, 0]} scale={[3.6, 1.7, 1]}>
+                <circleGeometry args={[1, 20]} />
+                <meshBasicMaterial color="#000000" transparent opacity={0.35} />
+              </mesh>
+            )}
+            <FaceBox position={[0, 1.8, 0]} size={[6, 0.5, 2.6]} color="#475569" roughness={0.7} metalness={0.15} />
             {/* corrugated container */}
-            <mesh castShadow position={[0, 3.2, 0]}>
-              <boxGeometry args={[5.2, 2.4, 2.2]} />
-              <meshStandardMaterial
-                map={corrugation}
-                color={containers[index]}
-                roughness={0.55}
-                metalness={0.1}
-                flatShading
-              />
-              <Edges scale={1.002} color={EDGE} threshold={20} />
-            </mesh>
+            <FaceBox
+              position={[0, 3.2, 0]}
+              size={[5.2, 2.4, 2.2]}
+              color={containers[index] ?? '#94a3b8'}
+              map={corrugation}
+            />
             {/* door panel with latches */}
             <mesh position={[2.62, 3.2, 0]}>
               <boxGeometry args={[0.07, 2.1, 1.9]} />
@@ -223,18 +218,18 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
             {/* wagon wheels */}
             {[0, 1].map((wheelIndex) =>
               wheel(
-                wheelIndex === 0 ? -1.8 : 1.8,
-                -1.05,
-                0.45,
+                wheelIndex === 0 ? -1.9 : 1.9,
+                -1.28,
+                0.55,
                 `ww-${index}-${wheelIndex}`,
                 4 + index * 2 + wheelIndex,
               ),
             )}
             {[0, 1].map((wheelIndex) =>
               wheel(
-                wheelIndex === 0 ? -1.8 : 1.8,
-                1.05,
-                0.45,
+                wheelIndex === 0 ? -1.9 : 1.9,
+                1.28,
+                0.55,
                 `ww2-${index}-${wheelIndex}`,
                 40 + index * 2 + wheelIndex,
               ),

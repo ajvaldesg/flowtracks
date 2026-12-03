@@ -125,7 +125,7 @@ export function cameraFraming(
   const elevation = (38 * Math.PI) / 180;
   const distanceForWidth = halfWidth / (Math.tan(fov / 2) * Math.max(0.55, aspect));
   const distanceForDepth = (halfDepth * Math.sin(elevation)) / Math.tan(fov / 2);
-  const distance = Math.max(distanceForWidth, distanceForDepth) * 1.1;
+  const distance = Math.max(distanceForWidth, distanceForDepth) * 0.92;
   return {
     position: {
       x: 0,
