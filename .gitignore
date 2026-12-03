@@ -11,3 +11,15 @@ coverage
 IDENTITY.md
 SOUL.md
 USER.md
+
+# Agent workspace artifacts (not part of the product)
+memory/
+IDENTITY.md
+SOUL.md
+USER.md
+HEARTBEAT.md
+DREAMS.md
+MEMORY.md
+openclaw-workspace-state.json*
+*.sqlite
+*.sqlite-*
