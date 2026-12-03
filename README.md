@@ -49,8 +49,8 @@ the product tower. Train ids appear on hover or when selected (never as persiste
 
 ![Freight train close-up](docs/screenshots/city3d-train-detail.png)
 
-The train can be reviewed in isolation with `?debug=train` (neutral studio, IBL, three-quarter
-camera) and `?debug=train&view=side` (orthographic side elevation):
+The train can be reviewed in isolation with `?debug=train` (neutral studio, IBL, auto-fitted
+three-quarter camera) and `?debug=train&view=side` (orthographic side elevation):
 
 ![Train studio](docs/screenshots/train-studio.png)
 

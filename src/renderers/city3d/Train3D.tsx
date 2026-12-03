@@ -9,7 +9,6 @@ import { containerColor, trainConsist, type TrainPlacement3D } from './model';
 const DARK = '#111827';
 const METAL = '#64748b';
 const EDGE = '#93a7c2';
-const BODY = '#7c6f5a';
 
 let corrugationTexture: CanvasTexture | null = null;
 function getCorrugation(): CanvasTexture | null {
@@ -76,7 +75,7 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
     lastPoint.copy(current);
   });
 
-  const bodyColor = mixTone(meta.color, BODY);
+  const bodyColor = mixTone(meta.color, '#6b7a8f');
   const wheel = (x: number, z: number, radius: number, key: string, index: number) => (
     <group
       key={key}
@@ -137,19 +136,15 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
         <FaceBox position={[3.5, 4.2, 0]} rotation={[0, 0, -0.32]} size={[2.4, 1.1, 2.9]} color={bodyColor} />
         {/* raised cab at the rear with windows */}
         <FaceBox position={[-2.9, 5.4, 0]} size={[2.6, 2.1, 2.9]} color={bodyColor} />
-        <mesh position={[-1.58, 5.6, 0]}>
-          <boxGeometry args={[0.1, 0.9, 2.2]} />
-          <meshStandardMaterial color="#0b1626" roughness={0.15} metalness={0.5} emissive="#22405e" emissiveIntensity={0.5} />
-        </mesh>
-        {[-1.1, 1.1].map((z) => (
-          <mesh key={z} position={[-2.9, 5.6, z * 1.34]}>
-            <boxGeometry args={[1.4, 0.8, 0.08]} />
-            <meshStandardMaterial color="#0b1626" roughness={0.15} metalness={0.5} emissive="#22405e" emissiveIntensity={0.4} />
+        {[-0.6, 0.6].map((z) => (
+          <mesh key={z} position={[-1.58, 5.6, z]}>
+            <boxGeometry args={[0.1, 0.9, 1.05]} />
+            <meshStandardMaterial color="#0b1626" roughness={0.15} metalness={0.5} emissive="#2a5a86" emissiveIntensity={0.9} />
           </mesh>
         ))}
         {/* exhaust stack + roof gear */}
-        <mesh position={[1.2, 5.05, 0]}>
-          <cylinderGeometry args={[0.22, 0.34, 1.5, 8]} />
+        <mesh position={[1.3, 5.2, 0]}>
+          <cylinderGeometry args={[0.34, 0.46, 1.9, 8]} />
           <meshStandardMaterial color="#1f2937" roughness={0.8} />
         </mesh>
         <mesh position={[0.4, 4.62, 0]}>
@@ -163,6 +158,13 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
             <meshStandardMaterial color="#fff8dc" emissive="#ffe9a8" emissiveIntensity={2.4} />
           </mesh>
         ))}
+        {/* side skirts partially covering the wheels */}
+        {[-1.52, 1.52].map((z) => (
+          <mesh key={z} position={[0, 1.15, z]}>
+            <boxGeometry args={[7.2, 0.75, 0.12]} />
+            <meshStandardMaterial color={bodyColor} roughness={0.6} metalness={0.12} flatShading />
+          </mesh>
+        ))}
         {/* couplers */}
         {[-4.35, 4.35].map((x) => (
           <mesh key={x} position={[x, 1.9, 0]}>
@@ -171,17 +173,17 @@ export const Train3D = memo(function Train3D({ placement, selected, onSelect, on
           </mesh>
         ))}
         {/* bogies */}
-        {[-1.9, 1.9].map((x) => (
+        {[-2.4, 2.4].map((x) => (
           <mesh key={x} position={[x, 1.32, 0]}>
             <boxGeometry args={[2.7, 0.45, 2.2]} />
             <meshStandardMaterial color={DARK} roughness={0.9} />
           </mesh>
         ))}
         {[0, 1].map((index) =>
-          wheel(index === 0 ? -1.9 : 1.9, -1.28, 0.55, `lw-${index}-a`, index * 2),
+          wheel(index === 0 ? -2.4 : 2.4, -1.28, 0.55, `lw-${index}-a`, index * 2),
         )}
         {[0, 1].map((index) =>
-          wheel(index === 0 ? -1.9 : 1.9, 1.28, 0.55, `lw-${index}-b`, index * 2 + 1),
+          wheel(index === 0 ? -2.4 : 2.4, 1.28, 0.55, `lw-${index}-b`, index * 2 + 1),
         )}
       </group>
 

@@ -212,11 +212,11 @@ Geometry rules:
 - **Tracks and trains**: each workflow route becomes a Catmull-Rom curve at rail height; two
   metallic tube rails (#64748b, metalness 0.7) plus instanced sleepers on a #182231 ballast,
   coral dashed recovery routes and switch markers where a district has more than one forward
-  route. Trains are 1.6× scale with **uniform 0.55-radius wheels** on loco and wagons (same ±1.9
-  bogie spacing, gauge ±1.28): a long, low 8×3×3 locomotive with sloped nose, raised rear cab,
-  taller exhaust stack, twin headlights, couplers and bogies, plus 2–4 6×2.6 wagons with
-  corrugated containers, door panels and offset contact shadows, positioned by `getPointAt` from
-  the simulation clock.
+  route. Trains are 1.6× scale with **uniform 0.55-radius wheels** (gauge ±1.28, half hidden by
+  the chassis and side skirts): a long, low 8×3×3 locomotive with sloped nose, raised rear cab
+  with two emissive windows, a thick tall stack on the hood, twin headlights, couplers and two
+  bogies at ±2.4, plus 2–4 6×2.6 wagons with axles at ±1.9, corrugated containers, door panels
+  and offset contact shadows, positioned by `getPointAt` from the simulation clock.
 - **Product tower**: `floors = min(14, completed)`, stepped volumes with cornices, emissive bands,
   a roof cap and a crane only while a release is in `deploy`/`production`.
 - **Labels**: no persistent train ids. `RUN-####` appears only on hover or for the selected train
@@ -235,7 +235,10 @@ Geometry rules:
 
 `?debug=1` hides the HUD and labels for clean captures; `?debug=1&zoom=1.8` also dollies the
 camera; `?debug=train` opens a standalone train studio (neutral background, IBL, three-quarter
-camera with a 15% margin) and `?debug=train&view=side` an orthographic side elevation.
+camera auto-fitted to the train's world bounding box with a 15% margin) and
+`?debug=train&view=side` an orthographic side elevation using the same fit. The QA reads the
+projected bbox: three-quarter 23.2–92.5% × 34.5–74.5%, side 7.5–92.5% × 31.4–68.6% of the canvas —
+both inside the central 90% with zero clipping.
 QA measures the map area's mean luminance (45–70 required) and near-black (<25%): 49.4 / 1.36% at
 0 releases, 50.5 / 1.4% at five, 48.5 / 0.6% on mobile. Building/background contrast is 4.9:1
 (WCAG relative luminance, p99 vs median). Shadows are verified by a pixel diff between
